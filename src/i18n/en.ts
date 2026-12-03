@@ -61,6 +61,21 @@ export default {
 		"subsection-language-view": "Language and view",
 		"subsection-syntax-editor": "Syntax editor",
 		"subsection-insertion": "Insertion",
+		"subsection-library": "Library",
+		"library-folders": "Library folders",
+		"library-folders-desc": "One vault folder per line (e.g. Lonelog/Library). Notes inside these folders can define tbl: tables and reusable elements ([N:], [L:], [PC:], [Thread:], [F:] foes, [R:] rooms and clocks, tracks and timers) that any note can use. A table in the current note overrides a library table of the same name. A note that mentions a library element starts from the library's state and applies its own tags as changes: a new tag is added, -tag removes one, HP-2 or HP +2 adjusts a number, and key:value tags replace the old value. Foes also match by template, so \"Goblin 2\" uses the \"Goblin\" entry.",
+		"library-status": "Library contents",
+		"library-status-desc": "{tables} table(s) and {entities} element(s) from {files} file(s)",
+		"library-collision": "Duplicate {kind}: {name}",
+		"library-kind-table": "table",
+		"library-kind-npc": "NPC",
+		"library-kind-location": "location",
+		"library-kind-pc": "PC",
+		"library-kind-thread": "thread",
+		"library-kind-foe": "foe",
+		"library-kind-room": "room",
+		"library-kind-progress": "tracker",
+		"library-collision-desc": "Using the definition in {winner}. Ignored: {ignored}",
 		"subsection-scenes": "Scenes",
 		"subsection-frontmatter-defaults": "Default frontmatter",
 		"subsection-main-tokens": "Main tokens",
@@ -341,5 +356,8 @@ export default {
 		"foes": "Foes",
 		"combat-finished": "Finished",
 		"dungeon-title": "Lonelog dungeon status"
+	},
+	"autocomplete": {
+		"source-library": "Library"
 	}
 };

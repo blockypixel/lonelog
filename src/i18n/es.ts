@@ -61,6 +61,21 @@ export default {
 		"subsection-language-view": "Idioma y vista",
 		"subsection-syntax-editor": "Editor de sintaxis",
 		"subsection-insertion": "Inserción",
+		"subsection-library": "Biblioteca",
+		"library-folders": "Carpetas de biblioteca",
+		"library-folders-desc": "Una carpeta de la bóveda por línea (p. ej. Lonelog/Library). Las notas de estas carpetas pueden definir tablas tbl: y elementos reutilizables ([N:], [L:], [PC:], [Thread:], enemigos [F:], salas [R:] y relojes, pistas y temporizadores) que cualquier nota puede usar. Una tabla de la nota actual tiene prioridad sobre una tabla de la biblioteca con el mismo nombre. Una nota que menciona un elemento de la biblioteca parte de su estado y aplica las propias etiquetas como cambios: una etiqueta nueva se añade, -etiqueta la quita, HP-2 o HP +2 ajusta un número y las etiquetas clave:valor reemplazan el valor anterior. Los enemigos también coinciden por plantilla: \"Goblin 2\" usa la entrada \"Goblin\".",
+		"library-status": "Contenido de la biblioteca",
+		"library-status-desc": "{tables} tabla(s) y {entities} elemento(s) desde {files} archivo(s)",
+		"library-collision": "Duplicado ({kind}): {name}",
+		"library-kind-table": "tabla",
+		"library-kind-npc": "PNJ",
+		"library-kind-location": "lugar",
+		"library-kind-pc": "PC",
+		"library-kind-thread": "hilo",
+		"library-kind-foe": "enemigo",
+		"library-kind-room": "sala",
+		"library-kind-progress": "contador",
+		"library-collision-desc": "Se usa la definición de {winner}. Ignoradas: {ignored}",
 		"subsection-scenes": "Escenas",
 		"subsection-frontmatter-defaults": "Frontmatter por defecto",
 		"subsection-main-tokens": "Tokens principales",
@@ -338,5 +353,8 @@ export default {
 		"foes": "Enemigos",
 		"combat-finished": "Finalizado",
 		"dungeon-title": "Estado de la mazmorra Lonelog"
+	},
+	"autocomplete": {
+		"source-library": "Biblioteca"
 	}
 };

@@ -2,6 +2,7 @@ import { App, Editor } from "obsidian";
 import { LonelogSettings } from "../settings";
 import { TrackModal } from "./templates";
 import { TableResolver, TableDefinition } from "../utils/table-resolver";
+import { withLibraryTables } from "../library/library-index";
 import { RollManager } from "../utils/roll-manager";
 import { CardRoller } from "../utils/card-roller";
 
@@ -251,7 +252,7 @@ export class NotationCommands {
 		const lineText = String(editor.getLine(lineNum) ?? "");
 
 		const fullContent = String(editor.getValue() ?? "");
-		const tables = TableResolver.parseTables(fullContent);
+		const tables = withLibraryTables(TableResolver.parseTables(fullContent));
 
 		// 1. Detection: Are we on a gen: header?
 		const isGenHeader = lineText.trimStart().toLowerCase().startsWith("gen:");

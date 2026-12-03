@@ -46,7 +46,30 @@ d: 1d6 -> 5
 - **Partylog**: group-session notation using ` ```partylog ` blocks and a dedicated Partylog dashboard
 - **Card drawing** and **advanced dice notation**
 
-### 5. Other Features
+### 5. Shared Library
+
+Keep reusable reference material in one place instead of copying it into every session note. In **Settings → Notation → Library**, list one or more vault folders (e.g. `Lonelog/Library`). Notes inside them can define:
+
+- **Tables**: write `tbl:` tables with the normal syntax, then roll them from any note with `tbl: Forest Encounter d6`. A table in the current note takes priority over a library table with the same name.
+- **Elements**: NPCs, locations, PCs, threads, foes, rooms and clocks/tracks/timers. In a session note you only reference the name: the note starts from the library's state and your tags are applied as changes on top.
+
+```
+Library note:   [N:Jonah|HP 10|friendly|blacksmith]
+
+[N:Jonah]            -> HP 10, friendly, blacksmith
+[N:Jonah|dead]       -> HP 10, friendly, blacksmith, dead
+[N:Jonah|-friendly]  -> HP 10, blacksmith
+[N:Jonah|hp +2]      -> HP 12, friendly, blacksmith
+[N:Jonah|hp -3]      -> HP 7, friendly, blacksmith
+```
+
+Changes follow the Lonelog tag rules: a new value is added, `-value` removes, `old>new` replaces, `category:value` replaces the category, `HP 6` sets and `HP-2` / `HP +2` adjust a number, `×4` sets a count and `×-1` adjusts it.
+
+Foes match by template, so a library `[F:Goblin|HP 7|AC 12]` is the starting point for `[F:Goblin 1]`, `[F:Goblin 2]` and so on, and each encounter starts from it again. Trackers advance with `[Clock:Doom+1]`.
+
+Library elements show up in autocomplete before you have mentioned them and are inserted as a bare name.
+
+### 6. Other Features
 - **Autocomplete** based on previously mentioned entities
 - **Internationalization** in English and Spanish
 - **Public API v1** with JSON-friendly normalized outputs for external plugin integrations

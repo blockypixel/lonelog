@@ -1,5 +1,31 @@
 # Changelog
 
+## [Unreleased]
+
+### Add
+
+- **Shared library**: New **Library folders** setting (Notation tab). Notes inside the listed vault folders hold reusable reference material that any note can use. The library updates live as files are created, edited, renamed or deleted, and open views refresh when it changes. A library element supplies the *starting state*; a note that mentions it starts from that state and applies its own tags as changes on top (`dead` adds, `-friendly` removes, `HP-3` adjusts, `HP:3` replaces). The public API's output is unchanged: it still parses a note's own content only.
+  - **Tables**: define `tbl:` tables once and roll them from any note (roll command, live editor and reading mode). A table in the current note overrides a library table of the same name.
+  - **Elements**: `[N:]`, `[L:]`, `[PC:]`, `[Thread:]`, `[F:]` foes, `[R:]` rooms and `[Clock:]` / `[Track:]` / `[Timer:]` trackers. Archive tags from the library (e.g. `dead`) apply to NPC archiving, and a note can undo them (`Jonah|-dead`). Lookup is case-insensitive.
+  - **Foe templates**: foes also match by template, so `[F:Goblin 2]` and `[F:Thug A]` start from the library's `Goblin` and `Thug` (an exact entry wins). A bestiary note does not need `[COMBAT]` blocks. Every encounter starts from the template again.
+  - **Autocomplete**: library elements appear in suggestions before the note mentions them, labelled "Library", and are inserted as a bare name, so a library thread's state or tracker's value is not overwritten.
+  - Duplicate names across library files resolve alphabetically by path and are listed in settings.
+- **Tag accumulation rules (core spec §4.1)** now apply to NPC, location and PC tags, foe stats and inventory properties:
+  - Plain values add up; `-value` removes one; `old>new` (or `->`, `→`) replaces one; a leading `+` is optional.
+  - `category:value` replaces what the category held; `category:+x` / `category:-x` edit a list.
+  - Numbers are set or adjusted: `HP 6` sets, `HP-2`, `HP+3`, `hp +2` adjust. A number inside a stat list (`stat: HP 8, Stress 2`) is adjusted in place.
+  - Counts: `×12` replaces, `×-1` / `×+2` adjust, `×3>1` sets.
+  - A signed number only does arithmetic when there is a number to adjust, so tags such as `T-800` are left alone.
+- **Progress trackers**: relative forms from the spec, `[Clock:Suspicion+1]`, `[Track:Escape +2]`, `[Timer:Dawn-1]`, advance or move back the tracker's current value.
+- **Rooms**: the current dungeon add-on form (`[R:4|status:active|storage room|exits:S R2, E R5]`, `status:+looted`, `status:-looted`, `exits:+N R3`). The older positional form keeps working.
+
+### Changed
+
+- `HP-2` and similar tags now adjust an existing `HP` value instead of being stored as a separate tag. A first mention with nothing to adjust is still kept as written.
+- Foe, PC and ally stats now accumulate through an encounter instead of the latest tag replacing the earlier ones, so `[F:Goblin 1|HP 6|AC 12]` followed by `[F:Goblin 1|HP 0|dead]` keeps `AC 12`.
+- A first mention applies the rules too: a leading `+` is dropped (`+captured` is `captured`) and `-tag` on something never seen is ignored.
+- A thread's `Open>Closed` now sets the state to `Closed` (it used to store the literal text), and a bare mention or `[#Thread:X]` reference no longer resets a thread to `Open`.
+
 ## [1.6.6]
 
 ### Add

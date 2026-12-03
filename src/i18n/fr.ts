@@ -61,6 +61,21 @@ export default {
 		"subsection-language-view": "Langue et apparence",
 		"subsection-syntax-editor": "Éditeur de syntaxe",
 		"subsection-insertion": "Insertion",
+		"subsection-library": "Bibliothèque",
+		"library-folders": "Dossiers de la bibliothèque",
+		"library-folders-desc": "Un dossier du coffre par ligne (ex. Lonelog/Library). Les notes de ces dossiers peuvent définir des tables tbl: et des éléments réutilisables ([N:], [L:], [PC:], [Thread:], ennemis [F:], salles [R:] et horloges, pistes et minuteurs) utilisables depuis n'importe quelle note. Une table de la note actuelle est prioritaire sur une table de la bibliothèque du même nom. Une note qui mentionne un élément de la bibliothèque part de son état et applique ses propres balises comme des changements : une nouvelle balise s'ajoute, -balise la retire, HP-2 ou HP +2 ajuste un nombre et les balises clé:valeur remplacent l'ancienne valeur. Les ennemis correspondent aussi par modèle : « Goblin 2 » utilise l'entrée « Goblin ».",
+		"library-status": "Contenu de la bibliothèque",
+		"library-status-desc": "{tables} table(s) et {entities} élément(s) depuis {files} fichier(s)",
+		"library-collision": "Doublon ({kind}) : {name}",
+		"library-kind-table": "table",
+		"library-kind-npc": "PNJ",
+		"library-kind-location": "lieu",
+		"library-kind-pc": "PJ",
+		"library-kind-thread": "fil",
+		"library-kind-foe": "ennemi",
+		"library-kind-room": "salle",
+		"library-kind-progress": "compteur",
+		"library-collision-desc": "Définition utilisée : {winner}. Ignorées : {ignored}",
 		"subsection-scenes": "Scènes",
 		"subsection-frontmatter-defaults": "En-têtes par défault (frontmatter)",
 		"subsection-main-tokens": "Éléments principaux",
@@ -341,5 +356,8 @@ export default {
 		"foes": "Adversaires",
 		"combat-finished": "Terminé",
 		"dungeon-title": "Statut de donjon Lonelog"
+	},
+	"autocomplete": {
+		"source-library": "Bibliothèque"
 	}
 };

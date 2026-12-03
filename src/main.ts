@@ -19,10 +19,12 @@ import { lonelogBlockProcessor, lonelogGlobalProcessor } from "./utils/reading-h
 import { lonelogEditorPlugin } from "./utils/editor-highlighter";
 import { createLonelogApi, type LonelogApi } from "./api";
 import { NotationParser } from "./utils/parser";
+import { LibraryIndex, setActiveLibrary } from "./library/library-index";
 
 export default class LonelogPlugin extends Plugin {
 	settings: LonelogSettings;
 	autoComplete: LonelogAutoComplete;
+	library!: LibraryIndex<TFile>;
 	api!: LonelogApi;
 	private apiInternal!: ReturnType<typeof createLonelogApi>["internal"];
 
@@ -30,9 +32,39 @@ export default class LonelogPlugin extends Plugin {
 		console.debug("Loading Lonelog plugin");
 
 		await this.loadSettings();
+
 		const apiBundle = createLonelogApi(this);
 		this.api = apiBundle.api;
 		this.apiInternal = apiBundle.internal;
+
+		// Shared reference library (tables and base entities). Vault is not fully indexed yet at
+		// onload, so the first scan and the vault listeners wait for layout ready.
+		this.library = new LibraryIndex<TFile>(
+			this.app.vault,
+			this.settings.libraryFolders,
+			() => {
+				// Library contents changed: drop stale parses and refresh open views.
+				NotationParser.clearCache();
+				this.autoComplete?.invalidateCache();
+				this.apiInternal.emitSettingsChanged();
+			}
+		);
+		setActiveLibrary(this.library);
+		this.app.workspace.onLayoutReady(() => {
+			void this.library.rebuild();
+			this.registerEvent(this.app.vault.on("create", (file) => {
+				if (file instanceof TFile) void this.library.upsert(file);
+			}));
+			this.registerEvent(this.app.vault.on("modify", (file) => {
+				if (file instanceof TFile) void this.library.upsert(file);
+			}));
+			this.registerEvent(this.app.vault.on("delete", (file) => {
+				if (file instanceof TFile) this.library.remove(file.path);
+			}));
+			this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
+				if (file instanceof TFile) void this.library.rename(oldPath, file);
+			}));
+		});
 
 		// Set locale from settings
 		setLocale(this.settings.locale || "en");
@@ -171,6 +203,7 @@ export default class LonelogPlugin extends Plugin {
 	}
 
 	onunload() {
+		setActiveLibrary(null);
 		removeHighlightColors();
 		window.activeDocument.body.classList.remove("ll-reduced-boldness");
 		console.debug("Unloading Lonelog plugin");
@@ -194,6 +227,9 @@ export default class LonelogPlugin extends Plugin {
 
 	async saveSettings() {
 		await this.saveData(this.settings);
+		if (this.library.setFolders(this.settings.libraryFolders)) {
+			void this.library.rebuild();
+		}
 		NotationParser.clearCache();
 		this.autoComplete?.invalidateCache();
 		this.apiInternal.emitSettingsChanged();

@@ -13,6 +13,8 @@ export interface TableDefinition {
 	name: string;
 	dice: string;
 	entries: TableEntry[];
+	/** Vault path of the library file this table came from (library tables only). */
+	source?: string;
 }
 
 export class TableResolver {
