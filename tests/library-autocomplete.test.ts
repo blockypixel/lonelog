@@ -257,3 +257,21 @@ describe("library threads, foes, rooms and trackers in autocomplete", () => {
 		expect(insertionFor(h, "Fog")).toBe("Fog 1/4");
 	});
 });
+
+describe("library items in autocomplete", () => {
+	const GEAR = { "Library/gear.md": "[Inv:Healing Potion|×2|magical]\n[Inv:Rope|×1|50ft]" };
+
+	it("offers library items with their count and properties, inserted as a bare name", async () => {
+		await useLibrary(GEAR);
+		const h = open("[Inv:Hea");
+		const row = (h.suggestions as Row[]).find((s) => s.name === "Healing Potion");
+		expect(row).toMatchObject({ type: "inventory", fromLibrary: true });
+		expect(insertionFor(h, "Healing Potion")).toBe("Healing Potion");
+	});
+
+	it("lists an item once when the note already tracks it", async () => {
+		await useLibrary(GEAR);
+		const h = open("[Inv:Rope|×1|50ft]\n[Inv:Ro");
+		expect((h.suggestions as Row[]).filter((s) => s.name === "Rope")).toHaveLength(1);
+	});
+});

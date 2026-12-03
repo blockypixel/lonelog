@@ -74,6 +74,7 @@ export default {
 		"library-kind-thread": "thread",
 		"library-kind-foe": "foe",
 		"library-kind-room": "room",
+		"library-kind-item": "item",
 		"library-kind-progress": "tracker",
 		"library-collision-desc": "Using the definition in {winner}. Ignored: {ignored}",
 		"subsection-scenes": "Scenes",

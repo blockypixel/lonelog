@@ -74,6 +74,7 @@ export default {
 		"library-kind-thread": "hilo",
 		"library-kind-foe": "enemigo",
 		"library-kind-room": "sala",
+		"library-kind-item": "objeto",
 		"library-kind-progress": "contador",
 		"library-collision-desc": "Se usa la definición de {winner}. Ignoradas: {ignored}",
 		"subsection-scenes": "Escenas",

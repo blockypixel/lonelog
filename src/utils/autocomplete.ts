@@ -283,6 +283,15 @@ export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 					suggestions.push({ name, type: "room", fromLibrary: true, displayText });
 				}
 				return;
+			case "item":
+				for (const { name, data } of library.list("item")) {
+					if (!wanted(name)) continue;
+					let displayText = name;
+					if (data.quantity && data.quantity !== "1") displayText += ` (x${data.quantity})`;
+					if (data.properties.length > 0) displayText += ` [${data.properties.join(", ")}]`;
+					suggestions.push({ name, type: "inventory", fromLibrary: true, displayText });
+				}
+				return;
 			case "progress":
 				for (const { name, data } of library.list("progress")) {
 					if (data.type !== progressType || !wanted(name)) continue;
@@ -445,10 +454,13 @@ export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 				suggestions.push({
 					name,
 					type: "inventory",
+					...(item.fromLibrary ? { fromLibrary: true } : {}),
 					displayText,
 				});
 			}
 		}
+
+		this.addLibrarySuggestions("item", this.parsedElements.inventory.keys(), query, suggestions);
 
 		return this.sortSuggestions(suggestions, query);
 	}

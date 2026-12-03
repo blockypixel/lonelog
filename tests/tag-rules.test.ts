@@ -154,3 +154,20 @@ describe("helpers", () => {
 		expect(tagKey("friendly")).toBe("friendly");
 	});
 });
+
+describe("numbers with a maximum (charges 2/5)", () => {
+	it("charges-1 spends one and keeps the maximum", () => {
+		expect(apply(["charges 2/5"], "charges-1")).toEqual(["charges 1/5"]);
+		expect(apply(["charges 2/5"], "charges +2")).toEqual(["charges 4/5"]);
+	});
+	it("works for any labelled fraction, and inside a stat list", () => {
+		expect(apply(["HP 6/10", "tall"], "HP+2")).toEqual(["HP 8/10", "tall"]);
+		expect(apply(["stat: HP 6/10, Stress 2"], "HP-1")).toEqual(["stat: HP 5/10, Stress 2"]);
+	});
+	it("setting a new fraction still replaces the whole tag", () => {
+		expect(apply(["charges 2/5"], "charges 5/5")).toEqual(["charges 5/5"]);
+	});
+	it("a plain number without a maximum is unaffected", () => {
+		expect(apply(["HP 8"], "HP-2")).toEqual(["HP 6"]);
+	});
+});

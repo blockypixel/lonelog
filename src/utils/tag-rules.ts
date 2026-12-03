@@ -25,8 +25,13 @@ const LABEL = String.raw`[^\d\s+\-:>×](?:[^+\-:>×]*?[^\s+\-:>×])?`;
 const COUNT_RE = new RegExp(String.raw`^×\s*([+-]?)\s*(${NUM})$`);
 const ADJUST_RE = new RegExp(String.raw`^(${LABEL})\s*([+-])\s*(${NUM})$`);
 const SET_RE = new RegExp(String.raw`^(${LABEL})\s+(${NUM})$`);
-/** An existing numeric tag: `HP 6`, `HP:6`, `HP: 6`, `HP-2`, `HP +3`. */
-const EXISTING_NUMERIC_RE = new RegExp(String.raw`^(${LABEL})(\s*:\s*|\s*)([+-]?)\s*(${NUM})$`);
+/**
+ * An existing numeric tag: `HP 6`, `HP:6`, `HP: 6`, `HP-2`, `HP +3`, and with a
+ * maximum, `charges 2/5` (only the current value changes; the max is kept).
+ */
+const EXISTING_NUMERIC_RE = new RegExp(
+	String.raw`^(${LABEL})(\s*:\s*|\s*)([+-]?)\s*(${NUM})(?:\s*\/\s*(${NUM}))?$`
+);
 
 function formatNumber(value: number): string {
 	if (Number.isInteger(value)) return String(value);
@@ -75,9 +80,14 @@ interface NumericHit {
 	label: string;
 	separator: string;
 	value: number;
+	/** The `/5` of `charges 2/5`, kept as written. */
+	max?: string;
 }
 
-function parseNumeric(text: string, label: string): { label: string; separator: string; value: number } | null {
+function parseNumeric(
+	text: string,
+	label: string
+): { label: string; separator: string; value: number; max?: string } | null {
 	const match = text.trim().match(EXISTING_NUMERIC_RE);
 	if (!match || !match[1] || !sameText(match[1], label)) return null;
 	const value = parseFloat(match[4] ?? "");
@@ -86,6 +96,7 @@ function parseNumeric(text: string, label: string): { label: string; separator: 
 		label: match[1],
 		separator: match[2] ?? " ",
 		value: match[3] === "-" ? -value : value,
+		...(match[5] !== undefined ? { max: match[5] } : {}),
 	};
 }
 
@@ -125,7 +136,7 @@ function findNumeric(tags: string[], label: string): NumericHit | null {
 function writeNumeric(tags: string[], hit: NumericHit, value: number): void {
 	// "HP-2" has no separator to keep; fall back to a plain space.
 	const separator = hit.separator === "" ? " " : hit.separator;
-	const text = `${hit.label}${separator}${formatNumber(value)}`;
+	const text = `${hit.label}${separator}${formatNumber(value)}${hit.max !== undefined ? `/${hit.max}` : ""}`;
 
 	if (hit.itemIndex === undefined) {
 		tags[hit.index] = text;

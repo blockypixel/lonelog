@@ -6,7 +6,7 @@
  *
  *  - `tbl:` tables, rollable from any note.
  *  - Persistent elements: `[N:]`, `[L:]`, `[PC:]`, `[Thread:]`, `[F:]` foes,
- *    `[R:]` rooms and `[Clock:]` / `[Track:]` / `[Timer:]` trackers. A library
+ *    `[R:]` rooms, `[Inv:]` items and `[Clock:]` / `[Track:]` / `[Timer:]` trackers. A library
  *    element supplies the *starting state*; a note that mentions it starts from
  *    that state and applies its own tags as changes on top, using the normal
  *    Lonelog rules (`dead` adds, `-friendly` removes, `HP-3` adjusts, ...).
@@ -128,6 +128,10 @@ function extractFileContent(content: string): FileContent {
 		add("progress", tracker.name, tracker, progressKey(tracker.type, tracker.name));
 	}
 	for (const foe of NotationParser.parseFoeDefinitions(content).values()) add("foe", foe.name, foe);
+	for (const item of parsed.inventory.values()) {
+		// Slot containers and what sits in them describe one character's layout, not an item.
+		if (!item.isContainer && !item.slotParent) add("item", item.name, item);
+	}
 
 	return { tables, elements };
 }

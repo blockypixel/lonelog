@@ -74,6 +74,7 @@ export default {
 		"library-kind-thread": "fil",
 		"library-kind-foe": "ennemi",
 		"library-kind-room": "salle",
+		"library-kind-item": "objet",
 		"library-kind-progress": "compteur",
 		"library-collision-desc": "Définition utilisée : {winner}. Ignorées : {ignored}",
 		"subsection-scenes": "Scènes",

@@ -351,6 +351,8 @@ export interface ParsedItem {
 	lastMention: number;
 	slotParent?: string;
 	isContainer: boolean;
+	/** True when the shared library supplied this item's starting state. */
+	fromLibrary?: boolean;
 }
 
 export interface ParsedWealth {
@@ -452,7 +454,7 @@ export class NotationParser {
 		const progress = this.parseProgress(content, library);
 		const sessions = this.parseSessions(content, options);
 		const combat = this.parseCombatEncounters(content, library);
-		const inventory = this.parseInventory(content);
+		const inventory = this.parseInventory(content, library);
 		const wealth = this.parseWealth(content);
 
 		const result: ParsedElements = {
@@ -918,9 +920,16 @@ export class NotationParser {
 	 * Parse Inventory tags: [Inv:Item|qty|props]
 	 * Supports deltas: [Inv:Item-1], [Inv:Item|3->2], etc.
 	 */
-	private static parseInventory(content: string): Map<string, ParsedItem> {
+	private static parseInventory(
+		content: string,
+		library: LibrarySource | null = null
+	): Map<string, ParsedItem> {
 		const invRegex = /\[#?Inv:([^\]|]+)(\|([^\]]*))?\]/g;
 		const inventory = new Map<string, ParsedItem>();
+		// Items whose count was written the spec way (`×3`). Counts are kept as plain
+		// digits while parsing (the arithmetic below relies on that) and get their
+		// `×` back at the end, so a note displays the way it was written.
+		const countStyle = new Set<string>();
 
 		let match;
 		while ((match = invRegex.exec(content)) !== null) {
@@ -949,10 +958,45 @@ export class NotationParser {
 
 			if (this.parseInventorySlot(inventory, name, parts, lineNum)) continue;
 
-			if (parts[0] && !deltaMatch) {
-				quantity = parts[0].replace(/→/g, "->");;
+			// An item the library defines starts from the library's count and
+			// properties, unless the note already tracks it (e.g. inside a slot).
+			if (library && !inventory.has(name)) {
+				const base = library.getBase("item", name);
+				if (base && this.findInventoryQuantityCandidates(inventory, name).length === 0) {
+					const baseCount = base.quantity.match(/^×(\d+)$/);
+					if (baseCount) countStyle.add(name);
+					inventory.set(name, {
+						name,
+						quantity: baseCount?.[1] ?? base.quantity,
+						properties: [...base.properties],
+						mentions: [],
+						firstMention: lineNum,
+						lastMention: lineNum,
+						isContainer: false,
+						fromLibrary: true,
+					});
+				}
 			}
-			const properties = parts.slice(1).filter(p => p);
+
+			// The first part is the count, unless it is a property change (the count
+			// is optional: `[Inv:Sword|rusty>repaired]`, `[Inv:Wand|charges-1]`).
+			let properties: string[];
+			if (deltaMatch) {
+				properties = parts.slice(1).filter(p => p);
+			} else {
+				const first = parts[0] ?? "";
+				const kind = this.classifyInventoryFirstPart(first, inventory.has(name));
+				if (kind === "property") {
+					properties = parts.filter(p => p);
+				} else {
+					properties = parts.slice(1).filter(p => p);
+					if (first) {
+						const count = this.normalizeInventoryCount(first);
+						if (count !== null && first.startsWith("×")) countStyle.add(name);
+						quantity = count ?? first.replace(/→/g, "->");
+					}
+				}
+			}
 
 			if (quantity.match(/^[+-]\d+$/)) {
 				const handled = this.applyInventoryDelta(inventory, name, parseInt(quantity), lineNum);
@@ -1000,7 +1044,7 @@ export class NotationParser {
 				inventory.set(name, {
 					name,
 					quantity: quantity.includes("->") ? quantity.split("->").pop()?.trim() || "" : quantity,
-					properties,
+					properties: this.mergeEntityTags([], properties),
 					mentions: [lineNum],
 					firstMention: lineNum,
 					lastMention: lineNum,
@@ -1009,7 +1053,59 @@ export class NotationParser {
 			}
 		}
 
+		countStyle.forEach((itemName) => {
+			const item = inventory.get(itemName);
+			if (item && /^-?\d+$/.test(item.quantity)) item.quantity = `×${item.quantity}`;
+		});
+
 		return inventory;
+	}
+
+	/**
+	 * A count in any form the log may use, as the plain forms the inventory
+	 * arithmetic understands: `×3` / `3` set it, `×-1` / `-1` adjust it, and
+	 * `×3>1`, `3->1`, `3→1` set it. Returns null when the text is not a count.
+	 */
+	private static normalizeInventoryCount(text: string): string | null {
+		const t = text.trim().replace(/→/g, "->");
+		if (t === "depleted") return t;
+
+		const plain = t.match(/^×?\s*([+-]?\d+)$/);
+		if (plain && plain[1]) return plain[1];
+
+		const change = t.match(/^×?\s*(\d+)\s*(?:->|>)\s*×?\s*(\d+)$/);
+		if (change && change[1] && change[2]) return `${change[1]}->${change[2]}`;
+
+		return null;
+	}
+
+	/**
+	 * Whether the first part after the item name is its count. It is a property
+	 * change when it is written like one: a category (`where:camp`), `+x` / `-x`,
+	 * `old>new`, or a labelled number (`charges-1`, `charges 2/5`). A plain word
+	 * on an item the log already knows (`[Inv:Sword|enchanted]`) is a property
+	 * too. On a first mention it stays the count, as it always has been, so
+	 * `[Inv:Skeleton Key|unique]` keeps `unique` as its quantity.
+	 */
+	private static classifyInventoryFirstPart(
+		first: string,
+		itemExists: boolean
+	): "empty" | "quantity" | "property" {
+		const text = first.trim();
+		if (text === "") return "empty";
+		if (this.normalizeInventoryCount(text) !== null) return "quantity";
+
+		const arrowed = text.replace(/→/g, "->");
+		if (
+			/^[+-]\s*[^\d\s]/.test(text) ||
+			/^[^:]+:/.test(text) ||
+			/->|>/.test(arrowed) ||
+			/^[^\d\s+\-:>×](?:[^+\-:>×]*[^\s+\-:>×])?\s*(?:[+-]\s*\d+|\s\d+(?:\s*\/\s*\d+)?)$/.test(text)
+		) {
+			return "property";
+		}
+
+		return itemExists ? "property" : "quantity";
 	}
 
 	/**

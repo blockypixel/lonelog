@@ -13,6 +13,7 @@ import type { TableDefinition } from "../utils/table-resolver";
 import type {
 	ParsedCombatant,
 	ParsedEntity,
+	ParsedItem,
 	ParsedProgress,
 	ParsedRoom,
 	ParsedThread,
@@ -27,6 +28,7 @@ export interface LibraryElementMap {
 	foe: ParsedCombatant;
 	room: ParsedRoom;
 	progress: ParsedProgress;
+	item: ParsedItem;
 }
 
 export type LibraryElementKind = keyof LibraryElementMap;
@@ -39,6 +41,7 @@ export const LIBRARY_ELEMENT_KINDS: readonly LibraryElementKind[] = [
 	"foe",
 	"room",
 	"progress",
+	"item",
 ];
 
 /** Entity kinds that share the `[X:Name|tags]` shape. */
