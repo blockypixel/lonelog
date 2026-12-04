@@ -14,6 +14,9 @@ import { applyTagChanges, splitTagBody, tagKey } from "./tag-rules";
 /**
  * Optional parser behavior overrides driven by user settings.
  */
+/** A wealth currency entry: "Gold 10", "Gold+5" or "Gold 10->15". */
+const WEALTH_ENTRY_RE = /^([^+\-\s>]+)\s*([+\-\d>→].*)$/;
+
 export interface ParserOptions {
 	enableCustomSessionSceneRules?: boolean;
 	customSessionPattern?: string;
@@ -358,6 +361,8 @@ export interface ParsedItem {
 export interface ParsedWealth {
 	currencies: Map<string, string>; // name -> quantity (e.g., "Gold" -> "45")
 	line: number;
+	/** True when the shared library supplied this purse's starting amounts. */
+	fromLibrary?: boolean;
 }
 
 export interface ParsedSession {
@@ -393,7 +398,10 @@ export interface ParsedElements {
 	pcs: Map<string, ParsedEntity>;
 	rooms: Map<string, ParsedRoom>;
 	inventory: Map<string, ParsedItem>;
-	wealth: Map<string, string>; // Global/current wealth state
+	/** Combined wealth across all owners, per currency. Equals the one purse when there is one owner. */
+	wealth: Map<string, string>;
+	/** Each purse by owner (`[Wealth:Kael|Gold 45]`). The owner is "" for the older owner-less form. */
+	wealthByOwner: Map<string, ParsedWealth>;
 	progress: ParsedProgress[];
 	sessions: ParsedSession[];
 	combat: ParsedCombatEncounter[];
@@ -455,10 +463,11 @@ export class NotationParser {
 		const sessions = this.parseSessions(content, options);
 		const combat = this.parseCombatEncounters(content, library);
 		const inventory = this.parseInventory(content, library);
-		const wealth = this.parseWealth(content);
+		const wealthByOwner = this.parseWealthByOwner(content, library);
+		const wealth = this.combineWealth(wealthByOwner);
 
 		const result: ParsedElements = {
-			npcs, locations, threads, pcs, rooms, progress, sessions, combat, inventory, wealth
+			npcs, locations, threads, pcs, rooms, progress, sessions, combat, inventory, wealth, wealthByOwner
 		};
 
 		// Update cache
@@ -1411,39 +1420,114 @@ export class NotationParser {
 	}
 
 	/**
-	 * Parse Wealth tags: [Wealth:Gold 10|Silver 5]
-	 * Returns the most recent global wealth state
+	 * Wealth purses by owner. The owner is the tag's name, so each purse stays one
+	 * element as its amounts change and several characters can each have one:
+	 * `[Wealth:Kael|Gold 45|Silver 12]`. The older owner-less form
+	 * (`[Wealth:Gold 45]`) is one purse with owner "".
+	 *
+	 * Per currency: `Gold 45` sets, `Gold+15` / `Gold-8` adjust, and
+	 * `Gold 45->52` (also `→`, `>`) sets the new value.
 	 */
-	private static parseWealth(content: string): Map<string, string> {
+	private static parseWealthByOwner(
+		content: string,
+		library: LibrarySource | null = null
+	): Map<string, ParsedWealth> {
 		const wealthRegex = /\[#?Wealth:([^\]]+)\]/g;
-		const currentState = new Map<string, string>();
+		const entryRegex = WEALTH_ENTRY_RE;
+		const purses = new Map<string, ParsedWealth>();
+
+		// The first part names the owner unless it is itself a currency entry
+		// (the older form). So an owner name that reads like one, such as
+		// "Ship 2", is taken as a currency.
+		const split = (parts: string[]): { owner: string; entries: string[] } =>
+			parts[0] && !entryRegex.test(parts[0])
+				? { owner: parts[0], entries: parts.slice(1) }
+				: { owner: "", entries: parts };
+
+		// A log moving to owner names mixes both forms. When there is exactly one
+		// named owner, an owner-less tag is that owner's purse, not a second one.
+		const namedOwners = new Set<string>();
+		let scan;
+		while ((scan = wealthRegex.exec(content)) !== null) {
+			const { owner } = split((scan[1] ?? "").split("|").map(p => p.trim()));
+			if (owner !== "") namedOwners.add(owner);
+		}
+		wealthRegex.lastIndex = 0;
+		const soleOwner = namedOwners.size === 1 ? [...namedOwners][0] ?? "" : "";
 
 		let match;
 		while ((match = wealthRegex.exec(content)) !== null) {
 			if (!match[1]) continue;
 			const parts = match[1].split("|").map(p => p.trim());
+			const line = this.getLineNumber(content, match.index);
 
-			parts.forEach(part => {
-				// Match "Gold 10" or "Gold+5" or "Gold 10->15"
-				const m = part.match(/^([^+\-\s>]+)\s*([+\-\d>→].*)$/);
-				if (m && m[1] && m[2]) {
-					const currency = m[1].trim();
-					let value = m[2].trim().replace("→", "->");
+			const split2 = split(parts);
+			const owner = split2.owner !== "" ? split2.owner : soleOwner;
+			const entries = split2.entries;
 
-					if (value.includes("->")) {
-						currentState.set(currency, value.split("->").pop()?.trim() || "0");
-					} else if (value.match(/^[+-]\d+(?:\.\d+)?$/)) {
-						const currentVal = currentState.get(currency) || "0";
-						const nextVal = this.addSignedDecimalStrings(currentVal, value);
-						currentState.set(currency, nextVal ?? value);
-					} else {
-						currentState.set(currency, value);
-					}
+			let purse = purses.get(owner);
+			if (!purse) {
+				// An owner the library defines starts from the library's amounts.
+				const base = owner !== "" ? library?.getBase("wealth", owner) : undefined;
+				if (base) {
+					purse = { currencies: new Map(base.currencies), line, fromLibrary: true };
+					purses.set(owner, purse);
+				} else if (entries.some(entry => entryRegex.test(entry))) {
+					purse = { currencies: new Map(), line };
+					purses.set(owner, purse);
+				}
+			}
+			if (!purse) continue;
+			purse.line = line;
+
+			entries.forEach(entry => {
+				const m = entry.match(entryRegex);
+				if (!(m && m[1] && m[2])) return;
+				const currency = m[1].trim();
+				const value = m[2].trim().replace(/→/g, ">").replace(/->/g, ">");
+
+				if (value.includes(">")) {
+					purse.currencies.set(currency, value.split(">").pop()?.trim() || "0");
+				} else if (value.match(/^[+-]\d+(?:\.\d+)?$/)) {
+					const currentVal = purse.currencies.get(currency) || "0";
+					const nextVal = this.addSignedDecimalStrings(currentVal, value);
+					purse.currencies.set(currency, nextVal ?? value);
+				} else {
+					purse.currencies.set(currency, value);
 				}
 			});
 		}
 
-		return currentState;
+		return purses;
+	}
+
+	/**
+	 * The owner a wealth tag names, given the text after `Wealth:` (e.g.
+	 * `Kael|Gold 45`), or "" for the older owner-less form (`Gold 45`).
+	 */
+	static wealthTagOwner(body: string): string {
+		const first = body.split("|")[0]?.trim() ?? "";
+		return first !== "" && !WEALTH_ENTRY_RE.test(first) ? first : "";
+	}
+
+	/**
+	 * Combined wealth across owners, per currency. With one purse this is that
+	 * purse exactly. Amounts that are not plain numbers cannot be added, so the
+	 * later owner's value stands.
+	 */
+	private static combineWealth(purses: Map<string, ParsedWealth>): Map<string, string> {
+		const combined = new Map<string, string>();
+		for (const purse of purses.values()) {
+			for (const [currency, amount] of purse.currencies) {
+				const existing = combined.get(currency);
+				const summed =
+					existing !== undefined && purses.size > 1
+						? this.addSignedDecimalStrings(existing, amount)
+						: null;
+				combined.set(currency, summed ?? amount);
+			}
+		}
+		return combined;
 	}
 
 	private static addSignedDecimalStrings(base: string, delta: string): string | null {

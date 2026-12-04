@@ -103,7 +103,8 @@ These outputs are the official transport-safe contract for external consumers.
 
 ### `api.json.lonelog.content/file`
 - NPCs, locations, threads, PCs, rooms, inventory as arrays
-- wealth as `{ currency, amount }[]`
+- wealth as `{ currency, amount }[]` (combined across owners)
+- `wealthByOwner` as `{ owner, currency, amount }[]` (`owner` is `""` for the older owner-less `[Wealth:Gold 45]` form)
 - combat as serializable encounter arrays
 
 ### `api.json.partylog.content/file`
@@ -153,8 +154,11 @@ console.log(progress.progress);
 - `parseFile`
 - `listInventory`
 - `getInventoryItem`
-- `listWealth`
+- `listWealth` (combined across owners)
+- `listWealthByOwner`
 - `isEnabled`
+
+`parseContent` / `parseFile` also return `wealthByOwner`. `serialize.wealthTag` and `mutate.upsertWealthInContent` accept an optional `owner`; with none given, the purse of the last wealth tag is changed and keeps its owner.
 - `openView`
 
 ### Combat

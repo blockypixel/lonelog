@@ -51,7 +51,7 @@ d: 1d6 -> 5
 Keep reusable reference material in one place instead of copying it into every session note. In **Settings → Notation → Library**, list one or more vault folders (e.g. `Lonelog/Library`). Notes inside them can define:
 
 - **Tables**: write `tbl:` tables with the normal syntax, then roll them from any note with `tbl: Forest Encounter d6`. A table in the current note takes priority over a library table with the same name.
-- **Elements**: NPCs, locations, PCs, threads, foes, rooms, inventory items and clocks/tracks/timers. In a session note you only reference the name: the note starts from the library's state and your tags are applied as changes on top.
+- **Elements**: NPCs, locations, PCs, threads, foes, rooms, inventory items, wealth purses (one per owner) and clocks/tracks/timers. In a session note you only reference the name: the note starts from the library's state and your tags are applied as changes on top.
 
 ```
 Library note:   [N:Jonah|HP 10|friendly|blacksmith]

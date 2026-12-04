@@ -2,6 +2,16 @@
 
 This file tracks the public Lonelog API independently from the general plugin changelog.
 
+## Unreleased
+
+### Added
+- `resources.listWealthByOwner(content)` and a `wealthByOwner` field on `resources.parseContent/parseFile` and on the Lonelog, Partylog and Resources JSON documents, for per-owner wealth (`[Wealth:Kael|Gold 45]`)
+- Optional `owner` on `LonelogApiWealthTagInput` and `LonelogApiWealthCurrencyInput`
+
+### Changed
+- `wealth` is now the combined total across owners. With one owner, or the older owner-less form, it is unchanged. Previously the last owner's amount overwrote the others.
+- `resources.mutate.upsertWealthInContent` / `upsertWealthInFile` rewrite only the purse they are asked to (the given `owner`, or the owner of the last wealth tag). Previously the last wealth tag was rewritten without its owner and with every currency in the content.
+
 ## v1.6.1
 
 ### Added

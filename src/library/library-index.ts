@@ -128,6 +128,10 @@ function extractFileContent(content: string): FileContent {
 		add("progress", tracker.name, tracker, progressKey(tracker.type, tracker.name));
 	}
 	for (const foe of NotationParser.parseFoeDefinitions(content).values()) add("foe", foe.name, foe);
+	for (const [owner, purse] of parsed.wealthByOwner) {
+		// An owner-less purse has no name to look it up by.
+		if (owner !== "") add("wealth", owner, purse);
+	}
 	for (const item of parsed.inventory.values()) {
 		// Slot containers and what sits in them describe one character's layout, not an item.
 		if (!item.isContainer && !item.slotParent) add("item", item.name, item);

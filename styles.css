@@ -1651,6 +1651,13 @@ If your plugin does not need CSS, delete this file.
 	gap: 2px;
 }
 
+.ll-wealth-owner {
+	flex-basis: 100%;
+	font-weight: 700;
+	font-size: 0.85em;
+	color: var(--text-normal);
+}
+
 .ll-wealth-label {
 	font-weight: 600;
 	font-size: 0.7em;

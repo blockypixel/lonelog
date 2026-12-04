@@ -17,6 +17,7 @@ import type {
 	ParsedProgress,
 	ParsedRoom,
 	ParsedThread,
+	ParsedWealth,
 } from "../utils/parser";
 
 /** What a library can define, and the parsed shape each kind resolves to. */
@@ -29,6 +30,7 @@ export interface LibraryElementMap {
 	room: ParsedRoom;
 	progress: ParsedProgress;
 	item: ParsedItem;
+	wealth: ParsedWealth;
 }
 
 export type LibraryElementKind = keyof LibraryElementMap;
@@ -42,6 +44,7 @@ export const LIBRARY_ELEMENT_KINDS: readonly LibraryElementKind[] = [
 	"room",
 	"progress",
 	"item",
+	"wealth",
 ];
 
 /** Entity kinds that share the `[X:Name|tags]` shape. */
