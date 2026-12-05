@@ -5,6 +5,8 @@ import type { ParserOptions } from "./utils/parser";
 
 /** Example library folder shown as the settings placeholder. */
 const LIBRARY_FOLDER_EXAMPLE = "Lonelog/Library";
+/** Example campaign folders shown as the settings placeholder. */
+const CAMPAIGN_FOLDER_EXAMPLE = "Campaigns/*";
 
 export interface LonelogSettings {
 	// Phase 1 settings
@@ -90,6 +92,9 @@ export interface LonelogSettings {
 
 	// Library: folders whose notes provide shared tbl: tables
 	libraryFolders: string;
+
+	// Campaigns: each listed folder is one campaign (folder/* = each subfolder)
+	campaignFolders: string;
 }
 
 export const DEFAULT_SETTINGS: LonelogSettings = {
@@ -171,12 +176,14 @@ export const DEFAULT_SETTINGS: LonelogSettings = {
 	isolateCombatFoes: false,
 
 	libraryFolders: "",
+
+	campaignFolders: "",
 };
 
 /**
  * Extract parser-relevant overrides from plugin settings.
  */
-export function getParserOptions(settings: LonelogSettings): ParserOptions {
+export function getParserOptions(settings: LonelogSettings, sourcePath?: string): ParserOptions {
 	return {
 		enableCustomSessionSceneRules: settings.enableCustomSessionSceneRules,
 		customSessionPattern: settings.customSessionPattern,
@@ -185,6 +192,7 @@ export function getParserOptions(settings: LonelogSettings): ParserOptions {
 		enableNpcArchiving: settings.enableNpcArchiving,
 		npcArchiveTags: settings.npcArchiveTags,
 		useLibrary: true,
+		sourcePath,
 	};
 }
 
@@ -672,6 +680,31 @@ export class LonelogSettingTab extends PluginSettingTab {
 						.replace("{ignored}", collision.ignored.join(", "))
 				);
 		}
+
+		const campaignSection = this.renderSubsection(containerEl, t("settings.subsection-campaigns"));
+
+		new Setting(campaignSection)
+			.setName(t("settings.campaign-folders"))
+			.setDesc(t("settings.campaign-folders-desc"))
+			.addTextArea((text) => {
+				text
+					.setPlaceholder(CAMPAIGN_FOLDER_EXAMPLE)
+					.setValue(this.plugin.settings.campaignFolders)
+					.onChange(async (value) => {
+						this.plugin.settings.campaignFolders = value;
+						await this.plugin.saveSettings();
+					});
+				text.inputEl.rows = 3;
+			});
+
+		const campaigns = this.plugin.campaigns.getCampaigns();
+		new Setting(campaignSection)
+			.setName(t("settings.campaign-status"))
+			.setDesc(
+				t("settings.campaign-status-desc")
+					.replace("{campaigns}", String(campaigns.length))
+					.replace("{sessions}", String(campaigns.reduce((sum, c) => sum + c.sessions.length, 0)))
+			);
 	}
 
 	private renderTemplatesPanel(containerEl: HTMLElement): void {

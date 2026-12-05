@@ -13,7 +13,7 @@ import {
 	TFile,
 } from "obsidian";
 import { NotationParser, ParsedElements } from "./parser";
-import { getActiveLibrary, type LibraryElementKind } from "../library/registry";
+import { getLibrarySourceFor, type LibraryElementKind } from "../library/registry";
 import { t } from "../i18n/i18n";
 import { getParserOptions } from "../settings";
 import type LonelogPlugin from "../main";
@@ -33,6 +33,8 @@ interface TagSuggestion {
 export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 	private parsedElements: ParsedElements | null = null;
 	private lastContent: string = "";
+	/** The note being edited: its campaign, if any, supplies the base state. */
+	private currentPath: string | undefined;
 	private activeSessionKey: string | null = null;
 	private plugin?: LonelogPlugin;
 
@@ -73,9 +75,10 @@ export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 			// while the user keeps typing inside the same tag context.
 			if (sessionKey !== this.activeSessionKey) {
 				const content = editor.getValue();
-				const options = this.plugin ? getParserOptions(this.plugin.settings) : undefined;
+				const options = this.plugin ? getParserOptions(this.plugin.settings, file.path) : undefined;
 				this.parsedElements = NotationParser.parse(content, options);
 				this.lastContent = content;
+				this.currentPath = file.path;
 				this.activeSessionKey = sessionKey;
 			}
 
@@ -109,9 +112,10 @@ export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 		// reparsing the full document.
 		if (!this.parsedElements) {
 			const content = context.editor.getValue();
-			const options = this.plugin ? getParserOptions(this.plugin.settings) : undefined;
+			const options = this.plugin ? getParserOptions(this.plugin.settings, context.file?.path) : undefined;
 			this.parsedElements = NotationParser.parse(content, options);
 			this.lastContent = content;
+			this.currentPath = context.file?.path;
 		}
 
 		if (!this.parsedElements) {
@@ -224,7 +228,8 @@ export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 		suggestions: TagSuggestion[],
 		progressType?: "clock" | "track" | "timer"
 	): void {
-		const library = getActiveLibrary();
+		// The note's campaign (earlier sessions over the library), else the library.
+		const library = getLibrarySourceFor(this.currentPath);
 		if (!library) return;
 
 		const local = new Set(Array.from(localNames, (name) => name.toLowerCase()));

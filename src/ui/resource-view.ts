@@ -66,7 +66,7 @@ export class ResourceStatusView extends ItemView {
 		if (refreshId !== this.lastRefreshId) return;
 
 		container.empty();
-		const options = this.plugin ? getParserOptions(this.plugin.settings) : undefined;
+		const options = this.plugin ? getParserOptions(this.plugin.settings, activeFile.path) : undefined;
 		this.elements = NotationParser.parse(content, options);
 
 		const header = container.createDiv({ cls: "ll-dashboard-header", attr: { style: "padding: 0 10px;" } });

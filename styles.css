@@ -2227,3 +2227,77 @@ If your plugin does not need CSS, delete this file.
 		width: auto;
 	}
 }
+
+
+/* Campaign view */
+.ll-campaign {
+	padding: 0 10px 16px;
+}
+
+.ll-campaign-header {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+	margin: 8px 0 12px;
+}
+
+.ll-campaign-header .ll-campaign-name {
+	font-size: 1.15em;
+	font-weight: 700;
+}
+
+.ll-campaign-section {
+	margin-bottom: 14px;
+	padding: 8px 12px;
+	background-color: var(--background-primary);
+	border: 1px solid var(--divider-color);
+	border-radius: 10px;
+}
+
+.ll-campaign-title {
+	margin-bottom: 4px;
+	font-size: 0.75em;
+	font-weight: 700;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+	color: var(--text-muted);
+}
+
+.ll-campaign-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 10px;
+	padding: 3px 0;
+}
+
+.ll-campaign-session {
+	cursor: pointer;
+}
+
+.ll-campaign-session:hover .ll-campaign-name {
+	color: var(--text-accent);
+}
+
+.ll-campaign-session.is-active .ll-campaign-name {
+	font-weight: 700;
+	color: var(--text-accent);
+}
+
+.ll-campaign-name {
+	color: var(--text-normal);
+}
+
+.ll-campaign-meta {
+	font-size: 0.85em;
+	color: var(--text-muted);
+}
+
+.ll-campaign-badge {
+	padding: 0 8px;
+	font-size: 0.8em;
+	border-radius: 10px;
+	background-color: var(--background-modifier-hover);
+	color: var(--text-normal);
+}

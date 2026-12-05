@@ -69,7 +69,19 @@ Foes match by template, so a library `[F:Goblin|HP 7|AC 12]` is the starting poi
 
 Library elements show up in autocomplete before you have mentioned them and are inserted as a bare name.
 
-### 6. Other Features
+### 6. Campaigns
+
+A campaign is a vault folder. Every Lonelog note in it is a session, read in file-name order (`Session 2` comes before `Session 10`). A session starts from what the sessions before it left (tags, counts, clocks, purses, thread states and rooms), on top of the shared library. So in session 3 you can write `[Inv:Torch|×-1]` or `[Clock:Dread+1]` or just `[N:Jonah]` without restating anything.
+
+1. In **Settings → Notation → Campaigns**, list the campaign folder (e.g. `Campaigns/Karn`), or `Campaigns/*` to make each subfolder of `Campaigns` its own campaign.
+2. Name the sessions so they sort in play order (`Session 01`, `Session 02`, ...). Notes without Lonelog in them (an overview, a map) are not sessions.
+3. Run **Open campaign view** from the command palette for the campaign the active note belongs to: its sessions (click one to open it) and what the campaign knows after the last one: open threads, characters, locations, trackers, purses and items.
+
+The order of precedence is: this note, then earlier sessions, then the library. Autocomplete suggests names from earlier sessions, inserted as a bare name. The other views still show the active note itself, but its values continue from the sessions before it. Foes start again from their library template in every encounter.
+
+Not carried between sessions yet: slot layouts (`[Inv:Slot 1|...]`) and `tbl:` tables defined in a session note (use the library for tables you want everywhere).
+
+### 7. Other Features
 - **Autocomplete** based on previously mentioned entities
 - **Internationalization** in English and Spanish
 - **Public API v1** with JSON-friendly normalized outputs for external plugin integrations

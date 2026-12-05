@@ -4,7 +4,7 @@
  */
 
 import {
-	getActiveLibrary,
+	getLibrarySourceFor,
 	progressKey,
 	type LibraryEntityType,
 	type LibrarySource,
@@ -30,6 +30,13 @@ export interface ParserOptions {
 	 * that want content-only results (e.g. the public API) are unaffected.
 	 */
 	useLibrary?: boolean;
+	/**
+	 * Path of the note being parsed. A note in a campaign folder starts from the
+	 * state its earlier sessions left (layered over the library).
+	 */
+	sourcePath?: string;
+	/** Use this base source instead of resolving one from `sourcePath`. */
+	source?: LibrarySource;
 }
 
 export interface ParsedEntity {
@@ -423,8 +430,10 @@ export class NotationParser {
 		const customSessionScene = Boolean(options.enableCustomSessionSceneRules);
 		const parseSceneDates = Boolean(options.parseSceneDates);
 		const npcArchiving = Boolean(options.enableNpcArchiving);
-		const library = options.useLibrary ? getActiveLibrary() : null;
-		const libraryKey = library ? `lib${library.version}` : "";
+		const library = options.useLibrary
+			? options.source ?? getLibrarySourceFor(options.sourcePath)
+			: null;
+		const libraryKey = library ? library.cacheKey ?? `lib${library.version}` : "";
 
 		if (!customSessionScene && !parseSceneDates && !npcArchiving) {
 			return libraryKey;
@@ -453,7 +462,9 @@ export class NotationParser {
 			return this.cache.result;
 		}
 
-		const library = options?.useLibrary ? getActiveLibrary() : null;
+		const library = options?.useLibrary
+			? options.source ?? getLibrarySourceFor(options.sourcePath)
+			: null;
 		const npcs = this.parseNPCs(content, options, library);
 		const locations = this.parseLocations(content, library);
 		const threads = this.parseThreads(content, library);

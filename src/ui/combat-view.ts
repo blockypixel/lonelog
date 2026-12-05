@@ -57,7 +57,7 @@ export class CombatTrackerView extends ItemView {
 			if (refreshId !== this.lastRefreshId) return;
 			this.contentEl.empty();
 
-			const options = this.plugin ? getParserOptions(this.plugin.settings) : undefined;
+			const options = this.plugin ? getParserOptions(this.plugin.settings, activeFile.path) : undefined;
 			const elements = NotationParser.parse(content, options);
 
 			if (elements.combat.length === 0) {

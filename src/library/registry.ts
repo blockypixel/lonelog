@@ -63,6 +63,11 @@ export interface LibraryElement<K extends LibraryElementKind = LibraryElementKin
 export interface LibrarySource {
 	/** Bumps whenever library contents change; part of the parser cache key. */
 	readonly version: number;
+	/**
+	 * Identifies this source in the parser cache key. Defaults to the library
+	 * version. A campaign layer sets its own so two sources never share a key.
+	 */
+	readonly cacheKey?: string;
 	getTables(): ReadonlyMap<string, TableDefinition>;
 	/**
 	 * The library's state for an element, or undefined if it does not define
@@ -86,6 +91,24 @@ export function setActiveLibrary(library: LibrarySource | null): void {
 }
 
 export function getActiveLibrary(): LibrarySource | null {
+	return activeLibrary;
+}
+
+// A note inside a campaign starts from what the campaign knew when its session
+// began (earlier sessions layered over the library). The campaign index
+// registers a resolver for that; anything outside a campaign gets the library.
+let campaignResolver: ((path: string) => LibrarySource | null) | null = null;
+
+export function setCampaignResolver(resolver: ((path: string) => LibrarySource | null) | null): void {
+	campaignResolver = resolver;
+}
+
+/** The base source for a note: its campaign's layer if it has one, else the library. */
+export function getLibrarySourceFor(path?: string): LibrarySource | null {
+	if (path && campaignResolver) {
+		const layered = campaignResolver(path);
+		if (layered) return layered;
+	}
 	return activeLibrary;
 }
 
