@@ -2,6 +2,24 @@
 
 Este archivo registra la API pública de Lonelog de forma independiente al changelog general del plugin.
 
+## Sin publicar
+
+### Agregado
+- `resources.listWealthByOwner(content)` y un campo `wealthByOwner` en `resources.parseContent/parseFile` y en los documentos JSON de Lonelog, Partylog y Resources, para la riqueza por propietario (`[Wealth:Kael|Gold 45]`)
+- `owner` opcional en `LonelogApiWealthTagInput` y `LonelogApiWealthCurrencyInput`
+- Indicador opcional `fromLibrary` en entidades, hilos, salas, contadores, objetos, bolsas de riqueza y combatientes parseados. La API nunca lo establece: la biblioteca compartida y las campañas no se aplican a lo que parsea la API.
+
+### Cambiado
+- Los resultados parseados siguen las reglas de acumulación de etiquetas de Lonelog v1.7 *dentro del texto parseado*. Las formas de los campos no cambian:
+  - Etiquetas de entidades, estadísticas de enemigos/PJ/aliados y propiedades de inventario: `HP-2` / `hp +2` ajustan un número, `×-1` ajusta una cantidad, `old>new` reemplaza, `categoría:valor` reemplaza una categoría y `-etiqueta` quita. Un número con signo sin número que ajustar se conserva tal como está escrito.
+  - Las estadísticas de combate ahora se acumulan durante un encuentro. Antes, la última etiqueta reemplazaba a las anteriores.
+  - `Open>Closed` en un hilo fija el estado `Closed` (antes se guardaba como texto literal), y una mención sin estado o `[#Thread:X]` ya no lo devuelve a `Open`.
+  - Progreso: `[Clock:Name+1]`, `[Track:Name +2]` y `[Timer:Name-1]` ahora mueven el valor actual (antes no se leían).
+  - Salas: se lee la forma `status:` / `exits:`, además de la forma posicional antigua.
+  - Inventario: se aplican las cantidades con `×` (`×-1`, `×+2`, `×3>1`) y la cantidad es opcional (`[Inv:Short Sword|rusty>repaired]`). Una cantidad escrita con `×` conserva su `×` en `quantity`.
+- `wealth` es ahora el total combinado entre propietarios. Con un solo propietario, o con la forma antigua sin propietario, no cambia. Antes, el importe del último propietario sobrescribía los demás.
+- `resources.mutate.upsertWealthInContent` / `upsertWealthInFile` reescriben solo la bolsa que se les indica (el `owner` dado, o el propietario de la última etiqueta de riqueza). Antes se reescribía la última etiqueta de riqueza sin su propietario y con todas las monedas del contenido.
+
 ## v1.6.1
 
 ### Agregado

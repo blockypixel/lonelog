@@ -29,6 +29,7 @@
   - Public API (additive): `listWealthByOwner`, `wealthByOwner` on the parse results and JSON documents, and an optional `owner` on the serialize/upsert inputs. See `lonelog-api-changelog.md`.
 - **Progress trackers**: relative forms from the spec, `[Clock:Suspicion+1]`, `[Track:Escape +2]`, `[Timer:Dawn-1]`, advance or move back the tracker's current value.
 - **Rooms**: the current dungeon add-on form (`[R:4|status:active|storage room|exits:S R2, E R5]`, `status:+looted`, `status:-looted`, `exits:+N R3`). The older positional form keeps working.
+- **Documentation**: the README (English and Spanish) now has sections for the tag rules, the shared library, campaigns and upgrading, and the API guides (English and Spanish) have a "What the API reads" section and the parse-behaviour changes in their changelogs. Every example in the README is checked against the parser by `tests/docs-examples.test.ts`, so the docs cannot drift from the behaviour unnoticed.
 
 ### Changed
 
