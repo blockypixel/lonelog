@@ -1,0 +1,56 @@
+# Lonelog for Obsidian: notes for AI agents and contributors
+
+Obsidian plugin for the Lonelog solo-TTRPG notation. Spec: `github.com/lonelog/lonelog` (`docs/en/lonelog.md`, v1.7.0 when last read). The spec is CC BY-SA: do not paste its text or examples into this repo; write original ones.
+
+## Commands (print summaries, not full logs: pipe to `tail` / `grep`)
+
+- Typecheck: `npx tsc -noEmit -skipLibCheck`
+- Test: `npx jest` (one file: `npx jest tests/<name>.test.ts`)
+- Lint: `npx eslint src tests` (`npm run lint` lints the whole repo; both are clean)
+- Build: `npm run build` (typecheck + esbuild). `main.js` is a build artifact and is git-ignored.
+- Obsidian 1.12.7+ is required (`manifest.json`). Nothing has been tested in a real vault yet.
+
+## Map
+
+- `src/utils/parser.ts`: `NotationParser.parse(content, options)`. One-slot cache keyed by content + options (see `getOptionsCacheKey`).
+- `src/utils/tag-rules.ts`: the tag accumulation engine (`applyTagChanges`). Pure, no imports.
+- `src/library/registry.ts`: `LibrarySource` interface, the active-library slot and the campaign resolver. `library-index.ts`: shared library. `src/campaign/`: campaigns (`campaign-index.ts`, `campaign-overview.ts`).
+- `src/ui/*-view.ts`: each view parses the active note with `getParserOptions(settings, file.path)`. `src/utils/autocomplete.ts`, `src/api.ts` (public API v1), `src/settings.ts`, `src/i18n/{en,es,fr}.ts`.
+- Tests live in `tests/`. Anything importing settings, autocomplete or views needs the virtual `obsidian` mock (copy the header of `tests/library-index.test.ts`). Index tests use a small `FakeVault`.
+
+## Design decisions (do not undo without asking)
+
+- **Layering:** library, then earlier sessions in the campaign folder, then the note. Each session is parsed once from the state before it; notes are never concatenated, so line numbers stay the note's own. Seeding goes through `LibrarySource.getBase(kind, name)`; the parser takes `useLibrary` + `sourcePath`.
+- **The public API never applies the library or campaigns.** It parses only the text it is given. Its contract is additive only: new fields and options are fine, changed shapes are not. When the API changes, update `lonelog-api.md`, `lonelog-api-es.md` and both API changelogs.
+- **Tag rules:** a signed number adjusts only when a number with that label already exists, otherwise it stays literal (so `T-800` is safe). A first mention has nothing to remove or adjust. A bare thread mention or `[#Thread:X]` never resets state.
+- **Inventory:** quantities are plain digits while parsing (the slot/container arithmetic needs that); `×` is restored at the end for items written with it. A plain first-mention word stays the quantity (`[Inv:Skeleton Key|unique]`, pinned by `tests/parser.test.ts`); once the item exists it is a property.
+- **Wealth is per owner.** The flat `wealth` is the combined total. The API's wealth upsert must keep the owner.
+- **Foes are never carried** between sessions; they restart from their library template (`Goblin 2` finds `Goblin`).
+- Old spellings listed in the spec's Appendix E stay readable.
+
+## Conventions
+
+- UI strings go through `t()`; add keys to all of `en`, `es` and `fr` (the es/fr text is unreviewed by native speakers). The `obsidianmd` lint rule flags literal UI text: use a constant or `t()`.
+- ESLint rejects needless type assertions. Prefer narrowing.
+- README examples are executed by `tests/docs-examples.test.ts`. Change the README and that test together, in English and Spanish.
+- Conventional commits, one concern per commit, branch `feat/library`. Never commit `main.js`.
+
+## Workflow
+
+1. Write or update tests with the change. Verify with typecheck, jest, lint and build.
+2. For behaviour that matters, break it on purpose (a one-line mutation) and confirm a test fails. If none does, the test is missing.
+3. Pushing needs a GitHub token. Without one, export commits with `git format-patch` and apply with `git am`.
+
+## Backlog (rough order)
+
+1. Try everything in a real vault (long campaign, mobile).
+2. Views show carried-over elements from earlier sessions, not just the active note's.
+3. Carry `tbl:` tables and slot layouts across sessions. Skip library folders when choosing campaign sessions.
+4. `api.library.*` and `api.campaigns.*` (additive).
+5. Spec gaps: `[N:Bandits×6]` count-in-name, `[R:5|guard room]` read as a description, the multi-line "reset" rule.
+6. Table-name autocomplete, a "roll on table" picker, Partylog rolling with library tables.
+7. Before a release: bump the version and point the README's BRAT line at this repo.
+
+## Keeping sessions cheap
+
+Read only the files you need, by name. Do not re-read a file you just wrote. Combine checks into one command and print only the result. Start a fresh session per task and reread this file, not the history.
