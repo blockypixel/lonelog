@@ -8,6 +8,7 @@ import { NotationParser, ParsedElements } from "../utils/parser";
 import { t } from "../i18n/i18n";
 import { getParserOptions, subscribeToSettingsChange } from "../settings";
 import type LonelogPlugin from "../main";
+import { jumpToLine } from "./jump-to-line";
 
 export const DUNGEON_VIEW_TYPE = "lonelog-dungeon-view";
 
@@ -35,7 +36,12 @@ export class DungeonStatusView extends ItemView {
 	}
 
 	async onOpen(): Promise<void> {
-		this.registerEvent(this.app.workspace.on("active-leaf-change", () => void this.refresh()));
+		this.registerEvent(this.app.workspace.on("active-leaf-change", () => {
+			// Clicking this panel makes it the active leaf; re-rendering then
+			// would remove the button under the pointer and swallow the click.
+			if (this.isShowingActiveFile()) return;
+			void this.refresh();
+		}));
 		this.registerEvent(this.app.vault.on("modify", (file) => {
 			if (file === this.currentFile) void this.refresh();
 		}));
@@ -116,16 +122,13 @@ export class DungeonStatusView extends ItemView {
 		});
 	}
 
+	/** True when the panel already shows the note that is now active. */
+	private isShowingActiveFile(): boolean {
+		return this.currentFile !== null && this.app.workspace.getActiveFile() === this.currentFile;
+	}
+
 	private jumpToLine(line: number): void {
 		if (!this.currentFile) return;
-
-		const leaf = this.app.workspace.getLeaf(false);
-		void leaf.openFile(this.currentFile).then(() => {
-			const editor = this.app.workspace.activeEditor?.editor;
-			if (editor) {
-				editor.setCursor({ line, ch: 0 });
-				editor.scrollIntoView({ from: { line, ch: 0 }, to: { line, ch: 0 } }, true);
-			}
-		});
+		void jumpToLine(this.app, this.currentFile, line);
 	}
 }
