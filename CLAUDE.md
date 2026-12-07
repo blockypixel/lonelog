@@ -53,7 +53,15 @@ Obsidian plugin for the Lonelog solo-TTRPG notation. Spec: `github.com/lonelog/l
 4. `api.library.*` and `api.campaigns.*` (additive).
 5. Spec gaps: `[N:Bandits×6]` count-in-name, `[R:5|guard room]` read as a description, the multi-line "reset" rule.
 6. Table-name autocomplete, a "roll on table" picker, Partylog rolling with library tables.
-7. Before a release: bump the version and point the README's BRAT line at this repo.
+7. Point the README's BRAT line at this repo.
+
+## Releasing (follow exactly; skip exploration)
+
+Tags and GitHub releases are created by the workflows, not by Claude (GitHub refuses them from Claude's sandbox). No need to inspect the manifest, tags or workflow files first: the commands below and CI validate them.
+
+- **Stable:** on a branch off `master`, run `npm run release -- patch` (or `minor`, `major`, `X.Y.Z`). It bumps `package.json`, the lockfile, `manifest.json` and `versions.json`, and dates the CHANGELOG's `## [Unreleased]` section (fill it in if empty). Commit `chore(release): X.Y.Z` and open a PR. When James merges it, `release.yml` sees the new manifest version on `master`, builds and publishes release `X.Y.Z` (it does nothing if that tag already exists).
+- **Dev (BRAT):** a push to the `dev` branch publishes pre-release `X.Y.(Z+1)-dev.<run>` via `dev-release.yml`; nothing is committed. Pushing to `dev` needs James's say-so in the thread. Both workflows can also be started by hand from the Actions tab (`workflow_dispatch`).
+- Report the Actions URL (`https://github.com/blockypixel/lonelog/actions`) and stop. If no run appears, Actions are disabled in the repo settings: tell James rather than debugging.
 
 ## Keeping sessions cheap
 

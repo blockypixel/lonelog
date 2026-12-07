@@ -1,8 +1,10 @@
 name: Dev prerelease
+# A BRAT pre-release: push any commit to `dev`, or run by hand on any branch.
 on:
   push:
     branches:
       - dev
+  workflow_dispatch:
 jobs:
   # ────────────────────────────────────────────────────────────
   # JOB 1: Lint con reglas de Obsidian (bloquea si hay errores)
@@ -155,7 +157,8 @@ jobs:
           # which would end up inside BASE_VERSION and break the node -e below.
           BASE_VERSION=$(npm version patch --no-git-tag-version --ignore-scripts)
           BASE_VERSION=${BASE_VERSION#v}
-          NEW_VERSION="${BASE_VERSION}-dev"
+          # The run number keeps every dev build a new version, so BRAT updates.
+          NEW_VERSION="${BASE_VERSION}-dev.${{ github.run_number }}"
           node -e "
           const fs = require('fs');
           const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
