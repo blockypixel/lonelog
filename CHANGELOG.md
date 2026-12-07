@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fix
+
+- **Combat tracker**: a foe, PC or ally written as a multi-line stat block (`[F:Wolf` then `| HP 7` lines, closed by `]`) is now read inside a `[COMBAT]` block. Before, the tracker skipped it, so a later one-line change such as `range:far` showed up as the foe's only tag.
+
 ## [1.7.0] - 2026-12-07
 
 ### Add

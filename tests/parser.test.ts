@@ -442,6 +442,34 @@ describe('NotationParser', () => {
 		expect(NotationParser.getCombatEncounterAtLine(parsed.combat, 5)?.id).toBe('combat-4');
 	});
 
+	test('a multi-line foe stat block keeps its tags when a later tag changes one', () => {
+		const content = [
+			'[COMBAT]',
+			'[F:Wolf',
+			'| HP 7',
+			'| range: near',
+			'| fangs]',
+			'Rd2 [F:Wolf|range:far] [PC:Mira',
+			'| HP 9]',
+			'[F:Wolf|HP-2]',
+			'[/COMBAT]',
+		].join('\n');
+		const [encounter] = NotationParser.parse(content).combat;
+
+		expect(encounter?.currentRound).toBe(2);
+		expect(encounter?.combatants.get('Wolf')).toMatchObject({ stats: ['HP 5', 'range: far', 'fangs'], line: 7 });
+		expect(encounter?.combatants.get('Mira')).toMatchObject({ type: 'pc', stats: ['HP 9'], line: 5 });
+	});
+
+	test('an unclosed combatant tag does not swallow the end of the encounter', () => {
+		const content = ['[COMBAT]', '[F:Wolf|HP 7', '[/COMBAT]', '[F:Bear|HP 9]'].join('\n');
+		const [encounter] = NotationParser.parse(content).combat;
+
+		expect(encounter?.isClosed).toBe(true);
+		expect(encounter?.endLine).toBe(2);
+		expect(encounter?.combatants.size).toBe(0);
+	});
+
 	test('marks NPCs as archived only when enableNpcArchiving is enabled and respects tag updates', () => {
 		const content = [
 			'[N:Garrick|retainer|alive]',
