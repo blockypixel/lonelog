@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-07
+
 ### Add
 
 - **Campaigns**: a campaign is a vault folder. New **Campaign folders** setting (Notation tab): list a folder, or `folder/*` to make each subfolder its own campaign. Every Lonelog note in it is a session, read in natural file-name order, and a session starts from what the sessions before it left, over the shared library. Library, then earlier sessions, then the note itself. Carried: NPCs, locations, PCs, threads, rooms, trackers, wealth purses and loose inventory items. Not carried: foes (every encounter restarts from its library template), slot layouts and session-defined tables.
