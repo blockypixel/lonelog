@@ -8,6 +8,7 @@ import {
 	PartylogTimelineEntry,
 } from "../utils/partylog-parser";
 import { ParsedEntity, ParsedSession, ParsedThread, partitionArchivedEntities } from "../utils/parser";
+import { jumpToLine } from "./jump-to-line";
 
 export const PARTYLOG_DASHBOARD_VIEW_TYPE = "lonelog-partylog-dashboard";
 
@@ -43,6 +44,9 @@ export class PartylogDashboardView extends ItemView {
 
 		this.registerEvent(
 			this.app.workspace.on("active-leaf-change", () => {
+				// Clicking this panel makes it the active leaf; re-rendering then
+				// would remove the button under the pointer and swallow the click.
+				if (this.isShowingActiveFile()) return;
 				this.debouncedRefresh();
 			})
 		);
@@ -759,20 +763,14 @@ export class PartylogDashboardView extends ItemView {
 		return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 	}
 
+	/** True when the panel already shows the note that is now active. */
+	private isShowingActiveFile(): boolean {
+		return this.currentFile !== null && this.app.workspace.getActiveFile() === this.currentFile;
+	}
+
 	private jumpToLine(line: number): void {
 		if (!this.currentFile) return;
-
-		const leaf = this.app.workspace.getLeaf(false);
-		void leaf.openFile(this.currentFile).then(() => {
-			const editor = this.app.workspace.activeEditor?.editor;
-			if (editor) {
-				editor.setCursor({ line, ch: 0 });
-				editor.scrollIntoView(
-					{ from: { line, ch: 0 }, to: { line, ch: 0 } },
-					true
-				);
-			}
-		});
+		void jumpToLine(this.app, this.currentFile, line);
 	}
 
 	private createStatCard(container: HTMLElement, label: string, value: string): void {

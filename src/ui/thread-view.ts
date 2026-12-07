@@ -14,6 +14,7 @@ import {
 } from "../utils/parser";
 import { getParserOptions, subscribeToSettingsChange } from "../settings";
 import type LonelogPlugin from "../main";
+import { jumpToLine } from "./jump-to-line";
 
 export const THREAD_VIEW_TYPE = "lonelog-thread-view";
 
@@ -47,6 +48,9 @@ export class ThreadBrowserView extends ItemView {
 		// Listen for active file changes
 		this.registerEvent(
 			this.app.workspace.on("active-leaf-change", () => {
+				// Clicking this panel makes it the active leaf; re-rendering then
+				// would remove the button under the pointer and swallow the click.
+				if (this.isShowingActiveFile()) return;
 				void this.refresh();
 			})
 		);
@@ -469,20 +473,14 @@ export class ThreadBrowserView extends ItemView {
 		}
 	}
 
+	/** True when the panel already shows the note that is now active. */
+	private isShowingActiveFile(): boolean {
+		return this.currentFile !== null && this.app.workspace.getActiveFile() === this.currentFile;
+	}
+
 	private jumpToLine(line: number): void {
 		if (!this.currentFile) return;
-
-		const leaf = this.app.workspace.getLeaf(false);
-		void leaf.openFile(this.currentFile).then(() => {
-			const editor = this.app.workspace.activeEditor?.editor;
-			if (editor) {
-				editor.setCursor({ line, ch: 0 });
-				editor.scrollIntoView(
-					{ from: { line, ch: 0 }, to: { line, ch: 0 } },
-					true
-				);
-			}
-		});
+		void jumpToLine(this.app, this.currentFile, line);
 	}
 
 	async onClose(): Promise<void> {

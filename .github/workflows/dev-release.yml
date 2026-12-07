@@ -151,7 +151,9 @@ jobs:
       - name: Bump prerelease version
         id: bump
         run: |
-          BASE_VERSION=$(npm version patch --no-git-tag-version)
+          # --ignore-scripts: the package's "version" script prints to stdout,
+          # which would end up inside BASE_VERSION and break the node -e below.
+          BASE_VERSION=$(npm version patch --no-git-tag-version --ignore-scripts)
           BASE_VERSION=${BASE_VERSION#v}
           NEW_VERSION="${BASE_VERSION}-dev"
           node -e "
