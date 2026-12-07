@@ -12,7 +12,11 @@ Obsidian plugin for the Lonelog solo-TTRPG notation. Spec: `github.com/lonelog/l
 
 ## Map
 
-- `src/utils/parser.ts`: `NotationParser.parse(content, options)`. One-slot cache keyed by content + options (see `getOptionsCacheKey`).
+- `src/main.ts`: `LonelogPlugin` (registers views, commands, highlighters). `src/commands/`: `notation.ts`, `templates.ts` (modals), `frontmatter.ts`.
+- `src/utils/parser.ts`: `NotationParser.parse(content, options)`. One-slot cache keyed by content + options (see `getOptionsCacheKey`). Options come from `getParserOptions` in `settings.ts`.
+- `src/utils/partylog-parser.ts`: `PartylogParser` (group play), separate from the Lonelog parser.
+- `src/utils/lonelog-tokenizer.ts`: `tokenizeLine(s)` feeds `editor-highlighter.ts` (CodeMirror) and `reading-highlighter.ts`.
+- Dice and tables: `dice-roller.ts`, `advanced-dice-roller.ts`, `card-roller.ts`, `roll-manager.ts`, `table-resolver.ts`.
 - `src/utils/tag-rules.ts`: the tag accumulation engine (`applyTagChanges`). Pure, no imports.
 - `src/library/registry.ts`: `LibrarySource` interface, the active-library slot and the campaign resolver. `library-index.ts`: shared library. `src/campaign/`: campaigns (`campaign-index.ts`, `campaign-overview.ts`).
 - `src/ui/*-view.ts`: each view parses the active note with `getParserOptions(settings, file.path)`. `src/utils/autocomplete.ts`, `src/api.ts` (public API v1), `src/settings.ts`, `src/i18n/{en,es,fr}.ts`.
@@ -33,7 +37,7 @@ Obsidian plugin for the Lonelog solo-TTRPG notation. Spec: `github.com/lonelog/l
 - UI strings go through `t()`; add keys to all of `en`, `es` and `fr` (the es/fr text is unreviewed by native speakers). The `obsidianmd` lint rule flags literal UI text: use a constant or `t()`.
 - ESLint rejects needless type assertions. Prefer narrowing.
 - README examples are executed by `tests/docs-examples.test.ts`. Change the README and that test together, in English and Spanish.
-- Conventional commits, one concern per commit, branch `feat/library`. Never commit `main.js`.
+- Conventional commits, one concern per commit, on a feature branch off `master`. Never commit `main.js`.
 
 ## Workflow
 
@@ -54,3 +58,7 @@ Obsidian plugin for the Lonelog solo-TTRPG notation. Spec: `github.com/lonelog/l
 ## Keeping sessions cheap
 
 Read only the files you need, by name. Do not re-read a file you just wrote. Combine checks into one command and print only the result. Start a fresh session per task and reread this file, not the history.
+
+- Big files: `api.ts` (~2600 lines), `parser.ts` (~2000), `settings.ts` (~1400), `partylog-parser.ts` (~1100). `grep -n` for the symbol, then read only that line range.
+- Never read unless the task is about them: `package-lock.json`, `styles.css` (grep for the class), `CHANGELOG.md`, the `-es` docs, `src/i18n/es.ts` and `fr.ts` (add keys by mirroring `en.ts`).
+- Run one jest file while iterating; run the full suite once at the end.
