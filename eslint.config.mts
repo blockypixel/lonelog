@@ -35,6 +35,7 @@ export default tseslint.config(
 		"eslint.config.mts",
 		"jest.config.cjs",
 		"version-bump.mjs",
+		"scripts",
 		"versions.json",
 		"main.js",
 	]),
