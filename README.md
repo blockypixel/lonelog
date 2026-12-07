@@ -1,8 +1,8 @@
 # Lonelog for Obsidian - Solo TTRPG Journaling
 [![Obsidian](https://img.shields.io/badge/Obsidian-Plugin-7C3AED?logo=obsidian)](https://obsidian.md/plugins)
-[![version](https://img.shields.io/badge/version-1.6.4-blue.svg)](https://github.com/snifer/lonelog/releases)
+[![version](https://img.shields.io/badge/version-1.6.6-blue.svg)](https://github.com/blockypixel/lonelog/releases)
 [![license](https://img.shields.io/badge/license-0--BSD-green.svg)](LICENSE)
-![GitHub Downloads](https://img.shields.io/github/downloads/Snifer/lonelog/total?logo)
+![GitHub Downloads](https://img.shields.io/github/downloads/blockypixel/lonelog/total?logo)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-ff5f5f?logo=ko-fi&logoColor=white)](https://ko-fi.com/bastiondeldino)
 
 Lee esto en Castellano: [README-es.md](README-es.md)
@@ -11,42 +11,142 @@ Lee esto en Castellano: [README-es.md](README-es.md)
 
 **Lonelog for Obsidian** streamlines your solo and group TTRPG journaling by bringing the [Lonelog notation](https://zeruhur.itch.io/lonelog) standard into your vault and extending it with the Partylog add-on for group-session notes. Focus on the story while keeping mechanics organized, visual, and fast.
 
-## Main Features
+This repository, [blockypixel/lonelog](https://github.com/blockypixel/lonelog), is a fork of the original plugin, [Snifer/lonelog](https://github.com/Snifer/lonelog).
 
-### 1. Smart Notation System
-Quickly insert Lonelog core symbols using the Command Palette or custom hotkeys:
+**Contents:** [Features](#features) · [Installation](#installation) · [Quick start](#quick-start) · [Commands and views](#commands-and-views) · [Add-ons](#add-ons) · [Tag rules](#tag-rules) · [Shared library](#shared-library) · [Campaigns](#campaigns) · [Upgrading](#upgrading) · [Troubleshooting](#troubleshooting) · [Public API](#public-api) · [Development](#development)
 
-- `@` Action
-- `?` Oracle Question
-- `d:` Dice Roll
-- `->` Result
-- `=>` Consequence
-- `[Tag:Name|Attributes]` Entity tags for NPCs, locations, PCs, and more
+## Features
 
-### 2. Campaign and Session Management
-- **Automatic headers** to create campaign and session structure instantly
-- **Scene markers** with automatic scene numbering and optional context prompts
-- **Code blocks** with `lonelog` rendering support
+- **Fast logging:** commands for every Lonelog symbol and tag, plus session, scene and campaign templates.
+- **Dice and tables:** roll from the note with a 🎲 button or a command, including on your own random tables.
+- **Highlighting** in the editor and in Reading mode, with a color setting for each token.
+- **Live views** of threads, scenes, clocks, combat, dungeon rooms and resources, built from what you wrote.
+- **State that adds up:** write only what changed (`HP-2`, `-injured`) and the plugin [keeps the total](#tag-rules).
+- **[Shared library](#shared-library) and [campaigns](#campaigns):** reuse NPCs, foes and tables everywhere, and continue each session from the last.
+- **Autocomplete** for names from the note, the library and earlier sessions.
+- **English, Spanish and French** interface, and a [public API](#public-api) for other plugins.
 
-```lonelog
-@ The character investigates
-d: 1d6 -> 5
--> Something suspicious happens.
+## Installation
+
+Requires Obsidian 1.12.7 or later.
+
+> [!NOTE]
+> This fork has no packaged release yet, so for now [build it from source](#build-from-source). The tag rules, shared library and campaigns are new and have not been tried in a real vault yet: back up your vault, or start with a test one.
+
+### Build from source
+
+You need [Git](https://git-scm.com) and [Node.js](https://nodejs.org) 22.
+
+```bash
+git clone https://github.com/blockypixel/lonelog.git
+cd lonelog
+npm ci
+npm run build
 ```
 
-### 3. Interface and Highlighting
-- **Syntax highlighting** in Live Preview and Reading Mode
-- **Color customization** for every Lonelog token
-- **Dedicated views** for progress, threads, scenes, combat, dungeon, and resources
+1. Create the folder `.obsidian/plugins/lonelog/` in your vault.
+2. Copy `main.js`, `manifest.json` and `styles.css` into it.
+3. Reload Obsidian and enable **Lonelog** in `Settings -> Community Plugins`.
 
-### 4. Add-ons
-- **Combat**: rounds, combat blocks, foe tracking (foe stats accumulate through an encounter)
-- **Dungeon crawling**: room state tracking and dungeon status (`status:` / `exits:` room tags)
-- **Resource tracking**: inventory with `×` counts and optional counts, and wealth per owner
-- **Partylog**: group-session notation using ` ```partylog ` blocks and a dedicated Partylog dashboard
-- **Card drawing** and **advanced dice notation**
+### BRAT
 
-### 5. Tag Rules
+BRAT installs from a packaged release, so this works once the [releases page](https://github.com/blockypixel/lonelog/releases) has one with `main.js` attached.
+
+1. Install the BRAT plugin.
+2. In BRAT settings, click `Add Beta Plugin`.
+3. Enter `https://github.com/blockypixel/lonelog`.
+4. Enable Lonelog in `Settings -> Community Plugins`.
+
+### Community Plugins
+
+The **Lonelog** listed in Obsidian's plugin browser is the original plugin, not this fork. Both use the plugin ID `lonelog`, so a vault can hold only one of them, and updating from the browser can replace this fork with the original.
+
+## Quick start
+
+1. Create a note and paste this in:
+
+   ````markdown
+   ## Session 1
+   ### S1 *Old mill, dusk*
+
+   ```lonelog
+   @ Search the mill for the missing courier
+   d: 2d6
+   => A bloodstained satchel. [Thread:Missing courier|Open]
+
+   ? Is anyone still here?
+   -> Yes, but they are scared
+   => [N:Jonah|HP 8|wary] steps out. [Clock:Nightfall 1/4]
+
+   @ Talk him down
+   => [N:Jonah|wary>friendly] saw riders heading north. [Clock:Nightfall+1]
+   ```
+   ````
+
+2. Click the 🎲 button on the `d:` line to roll. The result is written into the note.
+3. Press `Ctrl/Cmd + P` and run **Show lonelog dashboard**. It lists Jonah as `HP 8, friendly`, the open thread and Nightfall at `2/4`.
+
+The symbols:
+
+| Symbol | Meaning |
+|---|---|
+| `@` | Action: what your character does |
+| `?` | Question for the oracle |
+| `d:` | Dice roll |
+| `->` | Result of a roll or question |
+| `=>` | Consequence: what happens in the story |
+| `[N:Jonah\|friendly]` | Tag: something to keep track of. `N` is an NPC; see [Tag rules](#tag-rules) for other kinds |
+
+Notation goes inside `lonelog` code blocks. To highlight it and roll dice in ordinary paragraphs too, turn on **Enable global notation** in the plugin settings and reload Obsidian.
+
+For the notation itself, see the [Lonelog guide](https://zeruhur.itch.io/lonelog).
+
+## Commands and views
+
+Type `Lonelog` in the command palette to see every command, and assign hotkeys in `Settings -> Hotkeys`. Good ones to start with:
+
+| Command | Use it to |
+|---|---|
+| **Insert action sequence** | Add an action, roll and consequence together |
+| **Insert oracle sequence** | Add a question, answer and consequence together |
+| **Roll dice on current line** | Roll without the mouse |
+| **Insert session header**, **Insert scene marker** | Structure the note; scenes are numbered for you |
+| **Toggle code block wrapper** | Wrap the notation in a `lonelog` block |
+| **Initialize lonelog properties (YAML)** | Add campaign properties to the note |
+| **Show lonelog dashboard** | See the whole note at a glance |
+| **Open lonelog view selector** | Choose another view; the ribbon icon does the same |
+
+Templates, colors, dice output and language are all in **Settings → Lonelog**.
+
+## Add-ons
+
+Each add-on has a switch in **Settings → Lonelog → Add-ons**, and all are off by default.
+
+| Add-on | What it covers |
+|---|---|
+| **Combat** | Rounds, `[COMBAT]` blocks and foe tracking |
+| **Dungeon crawling** | Room tracking and dungeon status, with `status:` and `exits:` room tags |
+| **Resource tracking** | Inventory, and wealth per owner |
+| **Partylog** | Group-session notes, with their own dashboard |
+| **Card drawing** | Standard and tarot draws: `d: draw`, `d: tarot` |
+| **Advanced dice notation** | Exploding dice, drop lowest, advantage |
+
+### Partylog
+
+With the add-on enabled, write group-session notes in `partylog` code blocks:
+
+````markdown
+```partylog
+@(Kael) Sneak past the guard
+d(Kael): Stealth d20+5=8 vs DC 14 -> Fail
+=> Kicks a bottle. Guard turns!
+! Guard draws his blade and advances
+```
+````
+
+Run **Show partylog dashboard** to open it. Its tabs are Overview, Scenes, Ledger, Timeline, Roster and Recap.
+
+## Tag rules
 
 Persistent elements accumulate: a later tag only says what *changed*, so you never restate everything. The same rules apply to NPC, location and PC tags, foe stats and inventory properties (Lonelog core spec, section 4.1).
 
@@ -82,7 +182,7 @@ The other element types follow the same idea, each with its own shape:
 | **Wealth** | `[Wealth:Kael\|Gold 45\|Silver 12]`, `[Wealth:Kael\|Gold+15]`, `[Wealth:Kael\|Gold 45→52]` | The name is the owner, so each character or fund has its own purse. The older owner-less `[Wealth:Gold 45]` still works, and joins the owner when a log has exactly one. |
 | **Foe** | `[F:Skeletons\|×3\|HP 3 each\|pos:Close]`, then `[F:Skeletons\|×2]` | Stats accumulate within an encounter; every encounter starts fresh. |
 
-### 6. Shared Library
+## Shared library
 
 Keep reusable reference material in one place instead of copying it into every session note.
 
@@ -130,7 +230,7 @@ tbl: Forest Encounter (d6)
 - **Not library elements:** slot layouts (`[Inv:Slot 1|...]`) and an owner-less `[Wealth:Gold 45]` purse.
 - The **public API** still parses only the text you give it, so its output does not change.
 
-### 7. Campaigns
+## Campaigns
 
 A campaign is a vault folder. Every Lonelog note in it is a session, read in file-name order. A session starts from what the sessions before it left, on top of the shared library, so you can write `[Inv:Torch|×-1]`, `[Clock:Dread+1]` or just `[N:Jonah]` without restating anything.
 
@@ -174,28 +274,6 @@ With `Campaigns/*` this gives two campaigns, Karn and Vale, which never share st
 - Not carried yet: slot layouts (`[Inv:Slot 1|...]`) and `tbl:` tables defined in a session note. Put tables you want everywhere in the library.
 - Keep your library folders outside your campaign folders, otherwise library notes that contain Lonelog would count as sessions.
 
-### 8. Other Features
-- **Autocomplete** based on previously mentioned entities, library elements and earlier sessions
-- **Internationalization** in English, Spanish and French
-- **Public API v1** with JSON-friendly normalized outputs for external plugin integrations
-
-
-## Installation
-
-### BRAT
-1. Install the BRAT plugin.
-2. In BRAT settings, click `Add Beta Plugin`.
-3. Enter `https://github.com/Snifer/lonelog`.
-4. Enable Lonelog in `Settings -> Community Plugins`.
-
-### Manual Installation
-1. Clone or copy the release files into `.obsidian/plugins/lonelog/`.
-2. Reload Obsidian.
-3. Enable **Lonelog** in `Settings -> Community Plugins`.
-
-### Community Plugins
-
-
 ## Upgrading
 
 These changes affect how existing notes are read. The full list is in [`CHANGELOG.md`](./CHANGELOG.md).
@@ -208,79 +286,24 @@ These changes affect how existing notes are read. The full list is in [`CHANGELO
 
 The library and campaigns are off until you list folders for them in the settings.
 
-## Usage
-1. Open any note.
-2. Press `Ctrl/Cmd + P` to open the command palette.
-3. Type `Lonelog` to see insertion and management commands.
-4. Assign hotkeys in `Settings -> Hotkeys` for faster logging.
+## Troubleshooting
 
-### Partylog add-on
+| Problem | Check |
+|---|---|
+| Notation is not highlighted | It must be in a `lonelog` code block, unless **Enable global notation** is on. Reload Obsidian after changing highlighting settings. |
+| No 🎲 button | **Enable dice roller** must be on in the settings. |
+| A dungeon or resource command is missing | Enable that add-on. |
+| A view is empty | Views read the active note: click into your session note. |
+| A session starts from the wrong state | Sessions are read in file-name order. The [campaign view](#campaigns) shows the order in use. |
 
-Lonelog now includes an optional **Partylog** add-on for group-session notes.
-
-Quick path:
-
-1. Enable **Partylog add-on** in plugin settings.
-2. Write Partylog notation inside fenced `partylog` code blocks.
-3. Open **Partylog Dashboard** from the view selector or command palette.
-
-Example:
-
-````markdown
-```partylog
-@(Kael) Sneak past the guard
-d(Kael): Stealth d20+5=8 vs DC 14 -> Fail
-=> Kicks a bottle. Guard turns!
-! Guard draws his blade and advances
-```
-````
-
-Current Partylog dashboard tabs:
-
-- Overview
-- Scenes
-- Threads
-- Timeline
-- Roster
-- Recap
-
-## Development
-
-```bash
-npm install
-npm run dev
-npm run build
-```
+Found a bug? [Open an issue](https://github.com/blockypixel/lonelog/issues) with the notation you wrote, what you expected and what you got.
 
 ## Public API
 
-Lonelog exposes a public API v1 for interoperability with other Obsidian plugins through the plugin instance.
+Other Obsidian plugins can use Lonelog through its plugin instance:
 
-Example:
-
-```ts
-type LonelogApi = {
-  apiVersion: "1";
-  parse: {
-    content(content: string): unknown;
-    file(file: TFile): Promise<unknown>;
-    isLonelogNote(target: TFile | string): Promise<boolean>;
-  };
-  tokenize: {
-    line(line: string): unknown[];
-    lines(lines: string[]): unknown[][];
-  };
-  settings: {
-    get(): Record<string, unknown>;
-  };
-  views: {
-    openDashboard(): Promise<void>;
-  };
-};
-
-const lonelogPlugin = app.plugins.plugins["lonelog"] as { api?: LonelogApi } | undefined;
-
-const api = lonelogPlugin?.api;
+```js
+const api = app.plugins.plugins["lonelog"]?.api;
 if (!api || api.apiVersion !== "1") return;
 
 const parsed = api.parse.content("[N:Jonah|friendly]");
@@ -289,49 +312,27 @@ const tokens = api.tokenize.line("=> [N:Jonah|friendly]");
 await api.views.openDashboard();
 ```
 
-Current V1 scope:
+Version 1 can parse and tokenize notation, read and edit combat, dungeon, resource, progress and Partylog data, send events, and open views.
 
-- `adapters.content`
-- `adapters.file`
-- `adapters.activeFile`
-- `capabilities.get`
-- `addons.getStatus`
-- `dungeon.*`
-- `resources.*`
-- `combat.*`
-- `progress.*`
-- `partylog.*`
-- `info.get`
-- `info.getModules`
-- `info.getStabilityPolicy`
-- `errors.codes`
-- `errors.isLonelogApiError`
-- `events.on/off/offref`
-- domain events for progress/resources mutations
-- write helpers for dungeon/partylog
-- deeper inventory + structured partylog tag mutations
-- combat write api + partial dungeon mutations
-- fine-grained helper lookups
-- json-friendly normalized outputs
-- `parse.content`
-- `parse.file`
-- `parse.isLonelogNote`
-- `parse.partylog.content`
-- `parse.partylog.file`
-- `parse.partylog.hasBlocks`
-- `tokenize.line`
-- `tokenize.lines`
-- `settings.get`
-- `views.open...`
+The API reads exactly the text or file you give it: the shared library and campaigns are not applied to its output, while the tag rules are applied within that text.
 
-The API reads exactly the text or file you give it: the shared library and campaigns are not applied to its output, while the tag rules are applied within that text. See "What the API reads" in the guide.
+- Full guide: [English](./lonelog-api.md), [Spanish](./lonelog-api-es.md)
+- [API changelog](./lonelog-api-changelog.md)
 
-Full guide (English): [`lonelog-api.md`](./lonelog-api.md)
+## Development
 
-Full guide (Spanish): [`lonelog-api-es.md`](./lonelog-api-es.md)
+After `npm ci`:
 
-API changelog: [`lonelog-api-changelog.md`](./lonelog-api-changelog.md)
+| Command | What it does |
+|---|---|
+| `npm run dev` | Rebuild `main.js` on every change |
+| `npm run build` | Type-check and make a production build |
+| `npm test` | Run the tests |
+| `npm run lint` | Run ESLint |
 
+To try changes live, clone the repository into a test vault's `.obsidian/plugins/lonelog/` folder and reload Obsidian after each build.
+
+The examples in this README are checked by `tests/docs-examples.test.ts`, so update both together, along with [README-es.md](README-es.md). [CLAUDE.md](CLAUDE.md) has the code map, design decisions and backlog.
 
 ## License
 
@@ -341,14 +342,13 @@ The Lonelog notation system is © 2025-2026 Roberto Bisceglie, licensed under **
 
 ## Support
 
-If this project adds value to your gaming table, you can support the developer with a donation via PayPal or Ko-fi.
+If this project adds value to your gaming table, you can support Snifer, the developer of the original plugin, with a donation via PayPal or Ko-fi.
 
 [![Donate](https://img.shields.io/badge/Donate-PayPal-blue.svg)](https://paypal.me/sniferl4bs)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-ff5f5f?logo=ko-fi&logoColor=white)](https://ko-fi.com/bastiondeldino)
 
-
 ## Credits
 
-
+- **Original plugin author**: Chris Hardiman
 - **Developed by**: [Snifer](https://www.youtube.com/@BastiondelDinosaurio)
 - **Lonelog System**: [Roberto Bisceglie](https://zeruhur.itch.io/lonelog)
