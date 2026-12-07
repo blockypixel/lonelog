@@ -380,6 +380,9 @@ export interface ParsedSession {
 	scenes: ParsedScene[];
 }
 
+/** A combatant tag opened on a line and not closed yet (a multi-line stat block). */
+const OPEN_COMBATANT_TAG_RE = /\[(?:PC|N|F):[^\]]*$/i;
+
 export interface ParsedCombatant {
 	name: string;
 	type: "pc" | "foe" | "ally";
@@ -1773,8 +1776,22 @@ export class NotationParser {
 		const lines = content.split("\n");
 		const encounters: ParsedCombatEncounter[] = [];
 		let currentEncounter: ParsedCombatEncounter | null = null;
+		// A combatant tag can span several lines (a stat block); its lines are
+		// gathered here until the closing bracket.
+		let pending: { text: string; line: number } | null = null;
 
 		lines.forEach((line, index) => {
+			if (pending) {
+				// A combat marker never sits inside a tag: the tag was left open.
+				if (!/\[\/?COMBAT\]/i.test(line)) {
+					pending.text += "\n" + line;
+					if (OPEN_COMBATANT_TAG_RE.test(pending.text)) return;
+					if (currentEncounter) this.applyCombatantTags(currentEncounter, pending.text, pending.line, library);
+					pending = null;
+					return;
+				}
+				pending = null;
+			}
 
 			// Detect Combat start or block start
 			// Supports both [COMBAT] on its own or ### scene header [COMBAT]
@@ -1814,36 +1831,12 @@ export class NotationParser {
 					currentEncounter.currentRound = parseInt(roundMatch[1]);
 				}
 
-				// Combatant tags: [F:...] and [PC:...]
-				// We'll scan the whole line for multiple tags
-				const tagRegex = /\[(PC|N|F):([^\]|]+)(?:\|([^\]]*))?\]/gi;
-				let m;
-				while ((m = tagRegex.exec(line)) !== null) {
-					if (!m[1] || !m[2]) continue;
-					const tag = m[1].toUpperCase();
-					const type: "pc" | "foe" | "ally" = tag === "PC" ? "pc" : tag === "N" ? "ally" : "foe";
-					const name = m[2].trim();
-					const changes = splitTagBody(m[3]);
-
-					// Stats accumulate through the encounter (`HP 6` sets, `HP-3` adjusts,
-					// `pos:Far` replaces the position). A foe the library defines starts
-					// from the library's stats, matched by name or by its template
-					// ("Goblin 2" finds "Goblin").
-					let combatant = currentEncounter.combatants.get(name);
-					if (!combatant && type === "foe") {
-						const base = library?.getBase("foe", name);
-						if (base) {
-							combatant = { name, type, stats: [...base.stats], line: index, fromLibrary: true };
-						}
-					}
-					currentEncounter.combatants.set(name, {
-						...(combatant ?? {}),
-						name,
-						type,
-						stats: this.mergeEntityTags(combatant?.stats ?? [], changes),
-						line: index,
-					});
+				// Combatant tags: [F:...], [PC:...] and [N:...], possibly several per line.
+				if (OPEN_COMBATANT_TAG_RE.test(line)) {
+					pending = { text: line, line: index };
+					return;
 				}
+				this.applyCombatantTags(currentEncounter, line, index, library);
 
 				// Also detect if a new scene/session starts, which closes header-level combat
 				if (line.match(/^#{2,3}\s+/) && currentEncounter.startLine !== index) {
@@ -1860,6 +1853,46 @@ export class NotationParser {
 		}
 
 		return encounters;
+	}
+
+	/**
+	 * Apply the combatant tags in `text` (one line, or a multi-line tag joined
+	 * with newlines) to an encounter.
+	 */
+	private static applyCombatantTags(
+		encounter: ParsedCombatEncounter,
+		text: string,
+		line: number,
+		library: LibrarySource | null
+	): void {
+		const tagRegex = /\[(PC|N|F):([^\]|]+)(?:\|([^\]]*))?\]/gi;
+		let m;
+		while ((m = tagRegex.exec(text)) !== null) {
+			if (!m[1] || !m[2]) continue;
+			const tag = m[1].toUpperCase();
+			const type: "pc" | "foe" | "ally" = tag === "PC" ? "pc" : tag === "N" ? "ally" : "foe";
+			const name = m[2].trim();
+			const changes = splitTagBody(m[3]);
+
+			// Stats accumulate through the encounter (`HP 6` sets, `HP-3` adjusts,
+			// `pos:Far` replaces the position). A foe the library defines starts
+			// from the library's stats, matched by name or by its template
+			// ("Goblin 2" finds "Goblin").
+			let combatant = encounter.combatants.get(name);
+			if (!combatant && type === "foe") {
+				const base = library?.getBase("foe", name);
+				if (base) {
+					combatant = { name, type, stats: [...base.stats], line, fromLibrary: true };
+				}
+			}
+			encounter.combatants.set(name, {
+				...(combatant ?? {}),
+				name,
+				type,
+				stats: this.mergeEntityTags(combatant?.stats ?? [], changes),
+				line,
+			});
+		}
 	}
 
 	private static parseEntity(
