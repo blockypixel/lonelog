@@ -37,6 +37,18 @@ Para consumidores externos, la regla oficial es:
 - `json.*` = snapshots estables y serializables
 - `adapters.*` = camino más rápido para integraciones sobre nota actual o archivo
 
+### Qué lee la API
+
+`parse.*`, `json.*` y `adapters.*` leen exactamente el texto o archivo que les pasas, así que su resultado depende solo de ese texto.
+
+- La **biblioteca compartida** y las **campañas** no se aplican. En las vistas del propio plugin una nota puede partir del estado de la biblioteca o de sesiones anteriores (por ejemplo, `[N:Jonah]` mostrando las etiquetas de la biblioteca); la API nunca lo hace, y el indicador opcional `fromLibrary` de los elementos parseados nunca lo establece.
+- Las **reglas de acumulación de etiquetas** sí se aplican *dentro* del texto. Una etiqueta posterior cambia lo que fijó una anterior del mismo texto: `[N:Jonah|HP 8]` seguido de `[N:Jonah|hp -2]` da la etiqueta `HP 6`, y `[Thread:Escape|Open>Closed]` da el estado `Closed`.
+
+```ts
+const parsed = api.parse.content("[N:Jonah|HP 8]\n[N:Jonah|hp -2]");
+parsed.npcs.get("Jonah")?.tags; // ["HP 6"]
+```
+
 ## Áreas de API
 
 | Área | Propósito |
@@ -103,7 +115,8 @@ Estas salidas son el contrato oficial, serializable y seguro para consumidores e
 
 ### `api.json.lonelog.content/file`
 - NPCs, locations, threads, PCs, rooms e inventory como arrays
-- wealth como `{ currency, amount }[]`
+- wealth como `{ currency, amount }[]` (combinada entre propietarios)
+- `wealthByOwner` como `{ owner, currency, amount }[]` (`owner` es `""` para la forma antigua sin propietario `[Wealth:Gold 45]`)
 - combat como arrays serializables de encuentros
 
 ### `api.json.partylog.content/file`
@@ -153,9 +166,12 @@ console.log(progress.progress);
 - `parseFile`
 - `listInventory`
 - `getInventoryItem`
-- `listWealth`
+- `listWealth` (combinada entre propietarios)
+- `listWealthByOwner`
 - `isEnabled`
 - `openView`
+
+`parseContent` / `parseFile` también devuelven `wealthByOwner`. `serialize.wealthTag` y `mutate.upsertWealthInContent` aceptan un `owner` opcional; si no se indica, se modifica la bolsa de la última etiqueta de riqueza y conserva su propietario.
 
 ### Combat
 - `parseContent`

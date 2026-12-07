@@ -66,7 +66,7 @@ export class ResourceStatusView extends ItemView {
 		if (refreshId !== this.lastRefreshId) return;
 
 		container.empty();
-		const options = this.plugin ? getParserOptions(this.plugin.settings) : undefined;
+		const options = this.plugin ? getParserOptions(this.plugin.settings, activeFile.path) : undefined;
 		this.elements = NotationParser.parse(content, options);
 
 		const header = container.createDiv({ cls: "ll-dashboard-header", attr: { style: "padding: 0 10px;" } });
@@ -82,12 +82,32 @@ export class ResourceStatusView extends ItemView {
 
 		// Wealth Summary
 		if (this.elements.wealth.size > 0) {
-			const wealthCard = container.createDiv({ cls: "ll-wealth-container" });
-			this.elements.wealth.forEach((value, currency) => {
-				const item = wealthCard.createDiv({ cls: "ll-wealth-item" });
-				item.createSpan({ text: currency, cls: "ll-wealth-label" });
-				item.createSpan({ text: value, cls: "ll-wealth-value" });
-			});
+			// Each owner has their own purse. One purse looks as it always has;
+			// with several, each gets a card headed by its owner.
+			const purses = Array.from(this.elements.wealthByOwner.entries()).filter(
+				([, purse]) => purse.currencies.size > 0
+			);
+			if (purses.length > 1) {
+				purses.forEach(([owner, purse]) => {
+					const card = container.createDiv({ cls: "ll-wealth-container" });
+					card.createDiv({
+						cls: "ll-wealth-owner",
+						text: owner !== "" ? owner : t("views.wealth-unassigned"),
+					});
+					purse.currencies.forEach((value, currency) => {
+						const item = card.createDiv({ cls: "ll-wealth-item" });
+						item.createSpan({ text: currency, cls: "ll-wealth-label" });
+						item.createSpan({ text: value, cls: "ll-wealth-value" });
+					});
+				});
+			} else {
+				const wealthCard = container.createDiv({ cls: "ll-wealth-container" });
+				this.elements.wealth.forEach((value, currency) => {
+					const item = wealthCard.createDiv({ cls: "ll-wealth-item" });
+					item.createSpan({ text: currency, cls: "ll-wealth-label" });
+					item.createSpan({ text: value, cls: "ll-wealth-value" });
+				});
+			}
 		}
 
 		const grid = container.createDiv({ cls: "ll-resource-grid", attr: { style: "padding: 0 10px;" } });

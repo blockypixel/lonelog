@@ -13,6 +13,8 @@ import {
 	TFile,
 } from "obsidian";
 import { NotationParser, ParsedElements } from "./parser";
+import { getLibrarySourceFor, type LibraryElementKind } from "../library/registry";
+import { t } from "../i18n/i18n";
 import { getParserOptions } from "../settings";
 import type LonelogPlugin from "../main";
 
@@ -23,12 +25,16 @@ interface TagSuggestion {
 	current?: number;
 	max?: number;
 	archived?: boolean;
+	/** Defined in the shared library: inserted as a bare name reference. */
+	fromLibrary?: boolean;
 	displayText: string;
 }
 
 export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 	private parsedElements: ParsedElements | null = null;
 	private lastContent: string = "";
+	/** The note being edited: its campaign, if any, supplies the base state. */
+	private currentPath: string | undefined;
 	private activeSessionKey: string | null = null;
 	private plugin?: LonelogPlugin;
 
@@ -69,9 +75,10 @@ export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 			// while the user keeps typing inside the same tag context.
 			if (sessionKey !== this.activeSessionKey) {
 				const content = editor.getValue();
-				const options = this.plugin ? getParserOptions(this.plugin.settings) : undefined;
+				const options = this.plugin ? getParserOptions(this.plugin.settings, file.path) : undefined;
 				this.parsedElements = NotationParser.parse(content, options);
 				this.lastContent = content;
+				this.currentPath = file.path;
 				this.activeSessionKey = sessionKey;
 			}
 
@@ -105,9 +112,10 @@ export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 		// reparsing the full document.
 		if (!this.parsedElements) {
 			const content = context.editor.getValue();
-			const options = this.plugin ? getParserOptions(this.plugin.settings) : undefined;
+			const options = this.plugin ? getParserOptions(this.plugin.settings, context.file?.path) : undefined;
 			this.parsedElements = NotationParser.parse(content, options);
 			this.lastContent = content;
+			this.currentPath = context.file?.path;
 		}
 
 		if (!this.parsedElements) {
@@ -166,10 +174,13 @@ export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 					type: "npc",
 					tags: npc.tags,
 					archived: npc.archived,
+					...(npc.fromLibrary ? { fromLibrary: true } : {}),
 					displayText: `${name}${tagsDisplay}`,
 				});
 			}
 		}
+
+		this.addLibrarySuggestions("npc", this.parsedElements.npcs.keys(), query, suggestions);
 
 		// Sort by relevance
 		return this.sortSuggestions(suggestions, query);
@@ -193,12 +204,114 @@ export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 					name,
 					type: "location",
 					tags: location.tags,
+					...(location.fromLibrary ? { fromLibrary: true } : {}),
 					displayText: `${name}${tagsDisplay}`,
 				});
 			}
 		}
 
+		this.addLibrarySuggestions("location", this.parsedElements.locations.keys(), query, suggestions);
+
 		return this.sortSuggestions(suggestions, query);
+	}
+
+	/**
+	 * Add elements that the shared library defines but this note has not
+	 * mentioned yet. Names the note already uses are skipped (case-insensitive),
+	 * since their library state is already part of the note's own entry.
+	 * Library elements are always inserted as a bare name (see selectSuggestion).
+	 */
+	private addLibrarySuggestions(
+		kind: LibraryElementKind,
+		localNames: Iterable<string>,
+		query: string,
+		suggestions: TagSuggestion[],
+		progressType?: "clock" | "track" | "timer"
+	): void {
+		// The note's campaign (earlier sessions over the library), else the library.
+		const library = getLibrarySourceFor(this.currentPath);
+		if (!library) return;
+
+		const local = new Set(Array.from(localNames, (name) => name.toLowerCase()));
+		const wanted = (name: string): boolean =>
+			!local.has(name.toLowerCase()) && (query === "" || name.toLowerCase().includes(query));
+		const withTags = (tags: readonly string[]): string => (tags.length > 0 ? ` (${tags.join(", ")})` : "");
+
+		switch (kind) {
+			case "npc":
+			case "location":
+			case "pc": {
+				const settings = this.plugin?.settings;
+				const archiving = Boolean(settings?.enableNpcArchiving) && kind === "npc";
+				for (const { name, data } of library.list(kind)) {
+					if (!wanted(name)) continue;
+					if (archiving && NotationParser.isArchived(data.tags, settings?.npcArchiveTags)) continue;
+					suggestions.push({
+						name,
+						type: kind,
+						tags: [...data.tags],
+						fromLibrary: true,
+						displayText: `${name}${withTags(data.tags)}`,
+					});
+				}
+				return;
+			}
+			case "thread":
+				for (const { name, data } of library.list("thread")) {
+					if (!wanted(name)) continue;
+					suggestions.push({
+						name,
+						type: "thread",
+						fromLibrary: true,
+						displayText: `${name} [${data.state}]`,
+					});
+				}
+				return;
+			case "foe":
+				for (const { name, data } of library.list("foe")) {
+					if (!wanted(name)) continue;
+					suggestions.push({
+						name,
+						type: "foe",
+						tags: [...data.stats],
+						fromLibrary: true,
+						displayText: `${name}${withTags(data.stats)}`,
+					});
+				}
+				return;
+			case "room":
+				for (const { name, data } of library.list("room")) {
+					if (!wanted(name)) continue;
+					let displayText = `R${name}`;
+					if (data.description) displayText += ` (${data.description})`;
+					if (data.status.length > 0) displayText += ` [${data.status.join(", ")}]`;
+					suggestions.push({ name, type: "room", fromLibrary: true, displayText });
+				}
+				return;
+			case "item":
+				for (const { name, data } of library.list("item")) {
+					if (!wanted(name)) continue;
+					let displayText = name;
+					if (data.quantity && data.quantity !== "1") displayText += ` (x${data.quantity})`;
+					if (data.properties.length > 0) displayText += ` [${data.properties.join(", ")}]`;
+					suggestions.push({ name, type: "inventory", fromLibrary: true, displayText });
+				}
+				return;
+			case "progress":
+				for (const { name, data } of library.list("progress")) {
+					if (data.type !== progressType || !wanted(name)) continue;
+					const value = data.max !== undefined ? `${data.current}/${data.max}` : `${data.current}`;
+					suggestions.push({
+						name,
+						type: data.type,
+						current: data.current,
+						max: data.max,
+						fromLibrary: true,
+						displayText: `${name} [${value}]`,
+					});
+				}
+				return;
+		}
 	}
 
 	/**
@@ -214,10 +327,13 @@ export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 				suggestions.push({
 					name,
 					type: "thread",
+					...(thread.fromLibrary ? { fromLibrary: true } : {}),
 					displayText: `${name} [${thread.state}]`,
 				});
 			}
 		}
+
+		this.addLibrarySuggestions("thread", this.parsedElements.threads.keys(), query, suggestions);
 
 		return this.sortSuggestions(suggestions, query);
 	}
@@ -238,10 +354,13 @@ export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 					name,
 					type: "pc",
 					tags: pc.tags,
+					...(pc.fromLibrary ? { fromLibrary: true } : {}),
 					displayText: `${name}${tagsDisplay}`,
 				});
 			}
 		}
+
+		this.addLibrarySuggestions("pc", this.parsedElements.pcs.keys(), query, suggestions);
 
 		return this.sortSuggestions(suggestions, query);
 	}
@@ -273,10 +392,19 @@ export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 					type: item.type,
 					current: item.current,
 					max: item.max,
+					...(item.fromLibrary ? { fromLibrary: true } : {}),
 					displayText,
 				});
 			}
 		}
+
+		this.addLibrarySuggestions(
+			"progress",
+			this.parsedElements.progress.filter((item) => item.type === type).map((item) => item.name),
+			query,
+			suggestions,
+			type
+		);
 
 		return this.sortSuggestions(suggestions, query);
 	}
@@ -298,10 +426,13 @@ export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 				suggestions.push({
 					name: id,
 					type: "room",
+					...(room.fromLibrary ? { fromLibrary: true } : {}),
 					displayText,
 				});
 			}
 		}
+
+		this.addLibrarySuggestions("room", this.parsedElements.rooms.keys(), query, suggestions);
 
 		return this.sortSuggestions(suggestions, query);
 	}
@@ -328,10 +459,13 @@ export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 				suggestions.push({
 					name,
 					type: "inventory",
+					...(item.fromLibrary ? { fromLibrary: true } : {}),
 					displayText,
 				});
 			}
 		}
+
+		this.addLibrarySuggestions("item", this.parsedElements.inventory.keys(), query, suggestions);
 
 		return this.sortSuggestions(suggestions, query);
 	}
@@ -388,12 +522,16 @@ export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 							name,
 							type: "foe",
 							tags: combatant.stats,
+							...(combatant.fromLibrary ? { fromLibrary: true } : {}),
 							displayText: `${name}${combatant.stats.length > 0 ? ` (${combatant.stats.join(", ")})` : ""}`,
 						});
 					}
 				}
 			}
 		}
+
+		// Library foes are templates, so they are offered in every encounter.
+		this.addLibrarySuggestions("foe", seenFoes, query, suggestions);
 
 		return this.sortSuggestions(suggestions, query);
 	}
@@ -462,7 +600,11 @@ export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 
 		// Type indicator
 		const typeEl = container.createDiv({ cls: "lonelog-suggestion-type" });
-		typeEl.setText(suggestion.type.toUpperCase());
+		typeEl.setText(
+			suggestion.fromLibrary
+				? `${suggestion.type.toUpperCase()} · ${t("autocomplete.source-library")}`
+				: suggestion.type.toUpperCase()
+		);
 	}
 
 
@@ -495,29 +637,39 @@ export class LonelogAutoComplete extends EditorSuggest<TagSuggestion> {
 				case "location":
 				case "pc":
 				case "foe":
-					// Include existing tags if any
-					if (suggestion.tags && suggestion.tags.length > 0) {
+					// Library entities are referenced by name only: the note starts
+					// from the library's tags, so copying them would just be noise.
+					// Anything else carries its existing tags along.
+					if (suggestion.tags && suggestion.tags.length > 0 && !suggestion.fromLibrary) {
 						insertion = `${suggestion.name}|${suggestion.tags.join("|")}`;
 					} else {
 						insertion = `${suggestion.name}`;
 					}
 					break;
 				case "thread":
-					insertion = `${suggestion.name}|Open`;
+					// A library thread already has its state; `|Open` would overwrite it.
+					insertion = suggestion.fromLibrary ? suggestion.name : `${suggestion.name}|Open`;
 					break;
 				case "clock": {
-					// Detect prefix (E: or Clock:)
-					insertion = `${suggestion.name} ${suggestion.current}/${suggestion.max}`;
+					// Detect prefix (E: or Clock:). A library tracker is referenced by
+					// name: writing its value again would reset it.
+					insertion = suggestion.fromLibrary
+						? suggestion.name
+						: `${suggestion.name} ${suggestion.current}/${suggestion.max}`;
 					break;
 				}
 				case "track":
-					insertion = `${suggestion.name} ${suggestion.current}/${suggestion.max}`;
+					insertion = suggestion.fromLibrary
+						? suggestion.name
+						: `${suggestion.name} ${suggestion.current}/${suggestion.max}`;
 					break;
 				case "timer":
-					insertion = `${suggestion.name} ${suggestion.current}`;
+					insertion = suggestion.fromLibrary
+						? suggestion.name
+						: `${suggestion.name} ${suggestion.current}`;
 					break;
 				case "room":
-					insertion = `${suggestion.name}|active`;
+					insertion = suggestion.fromLibrary ? suggestion.name : `${suggestion.name}|active`;
 					break;
 				case "inventory":
 				case "wealth":

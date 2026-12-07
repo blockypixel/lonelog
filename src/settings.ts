@@ -3,6 +3,11 @@ import LonelogPlugin from "./main";
 import { t, setLocale } from "./i18n/i18n";
 import type { ParserOptions } from "./utils/parser";
 
+/** Example library folder shown as the settings placeholder. */
+const LIBRARY_FOLDER_EXAMPLE = "Lonelog/Library";
+/** Example campaign folders shown as the settings placeholder. */
+const CAMPAIGN_FOLDER_EXAMPLE = "Campaigns/*";
+
 export interface LonelogSettings {
 	// Phase 1 settings
 	insertSpaceAfterSymbol: boolean;
@@ -84,6 +89,12 @@ export interface LonelogSettings {
 	npcArchiveTags: string;
 	npcArchiveDisplayMode: "collapse" | "hide";
 	isolateCombatFoes: boolean;
+
+	// Library: folders whose notes provide shared tbl: tables
+	libraryFolders: string;
+
+	// Campaigns: each listed folder is one campaign (folder/* = each subfolder)
+	campaignFolders: string;
 }
 
 export const DEFAULT_SETTINGS: LonelogSettings = {
@@ -163,12 +174,16 @@ export const DEFAULT_SETTINGS: LonelogSettings = {
 	npcArchiveTags: "dead, archived, retired",
 	npcArchiveDisplayMode: "collapse",
 	isolateCombatFoes: false,
+
+	libraryFolders: "",
+
+	campaignFolders: "",
 };
 
 /**
  * Extract parser-relevant overrides from plugin settings.
  */
-export function getParserOptions(settings: LonelogSettings): ParserOptions {
+export function getParserOptions(settings: LonelogSettings, sourcePath?: string): ParserOptions {
 	return {
 		enableCustomSessionSceneRules: settings.enableCustomSessionSceneRules,
 		customSessionPattern: settings.customSessionPattern,
@@ -176,6 +191,8 @@ export function getParserOptions(settings: LonelogSettings): ParserOptions {
 		parseSceneDates: settings.parseSceneDates,
 		enableNpcArchiving: settings.enableNpcArchiving,
 		npcArchiveTags: settings.npcArchiveTags,
+		useLibrary: true,
+		sourcePath,
 	};
 }
 
@@ -622,6 +639,71 @@ export class LonelogSettingTab extends PluginSettingTab {
 						this.plugin.settings.smartCursorPositioning = value;
 						await this.plugin.saveSettings();
 					})
+			);
+
+		const librarySection = this.renderSubsection(containerEl, t("settings.subsection-library"));
+
+		new Setting(librarySection)
+			.setName(t("settings.library-folders"))
+			.setDesc(t("settings.library-folders-desc"))
+			.addTextArea((text) => {
+				text
+					.setPlaceholder(LIBRARY_FOLDER_EXAMPLE)
+					.setValue(this.plugin.settings.libraryFolders)
+					.onChange(async (value) => {
+						this.plugin.settings.libraryFolders = value;
+						await this.plugin.saveSettings();
+					});
+				text.inputEl.rows = 3;
+			});
+
+		const library = this.plugin.library;
+		new Setting(librarySection)
+			.setName(t("settings.library-status"))
+			.setDesc(
+				t("settings.library-status-desc")
+					.replace("{tables}", String(library.getTables().size))
+					.replace("{entities}", String(library.elementCount))
+					.replace("{files}", String(library.fileCount))
+			);
+
+		for (const collision of library.getCollisions()) {
+			new Setting(librarySection)
+				.setName(
+					t("settings.library-collision")
+						.replace("{kind}", t(`settings.library-kind-${collision.kind}`))
+						.replace("{name}", collision.name)
+				)
+				.setDesc(
+					t("settings.library-collision-desc")
+						.replace("{winner}", collision.winner)
+						.replace("{ignored}", collision.ignored.join(", "))
+				);
+		}
+
+		const campaignSection = this.renderSubsection(containerEl, t("settings.subsection-campaigns"));
+
+		new Setting(campaignSection)
+			.setName(t("settings.campaign-folders"))
+			.setDesc(t("settings.campaign-folders-desc"))
+			.addTextArea((text) => {
+				text
+					.setPlaceholder(CAMPAIGN_FOLDER_EXAMPLE)
+					.setValue(this.plugin.settings.campaignFolders)
+					.onChange(async (value) => {
+						this.plugin.settings.campaignFolders = value;
+						await this.plugin.saveSettings();
+					});
+				text.inputEl.rows = 3;
+			});
+
+		const campaigns = this.plugin.campaigns.getCampaigns();
+		new Setting(campaignSection)
+			.setName(t("settings.campaign-status"))
+			.setDesc(
+				t("settings.campaign-status-desc")
+					.replace("{campaigns}", String(campaigns.length))
+					.replace("{sessions}", String(campaigns.reduce((sum, c) => sum + c.sessions.length, 0)))
 			);
 	}
 

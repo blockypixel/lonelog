@@ -7,6 +7,7 @@ import {
 	ParsedRoom,
 	ParsedSession,
 	ParsedThread,
+	ParsedWealth,
 	ParserOptions,
 } from "./parser";
 import { TableDefinition, TableResolver } from "./table-resolver";
@@ -189,6 +190,7 @@ export interface PartylogParsedDocument {
 	rooms: Map<string, ParsedRoom>;
 	inventory: Map<string, ParsedItem>;
 	wealth: Map<string, string>;
+	wealthByOwner: Map<string, ParsedWealth>;
 	progress: ParsedProgress[];
 	combat: ParsedCombatEncounter[];
 	timeline: PartylogTimelineEntry[];
@@ -258,6 +260,7 @@ export class PartylogParser {
 			rooms: base.rooms,
 			inventory: base.inventory,
 			wealth: base.wealth,
+			wealthByOwner: base.wealthByOwner,
 			progress: base.progress,
 			combat: base.combat,
 			timeline: parsedBlocks.timeline,

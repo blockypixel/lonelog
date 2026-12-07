@@ -1,5 +1,44 @@
 # Changelog
 
+## [Unreleased]
+
+### Add
+
+- **Campaigns**: a campaign is a vault folder. New **Campaign folders** setting (Notation tab): list a folder, or `folder/*` to make each subfolder its own campaign. Every Lonelog note in it is a session, read in natural file-name order, and a session starts from what the sessions before it left, over the shared library. Library, then earlier sessions, then the note itself. Carried: NPCs, locations, PCs, threads, rooms, trackers, wealth purses and loose inventory items. Not carried: foes (every encounter restarts from its library template), slot layouts and session-defined tables.
+  - Each session is parsed once, from the state before it, so a note keeps its own line numbers and editing a session only rebuilds the sessions after it.
+  - All views, and autocomplete, resolve a note against its campaign. Autocomplete offers names from earlier sessions and inserts them as a bare name.
+  - New **Open campaign view** command: the campaign's sessions (click to open) and what it knows after the last one: open threads, party, NPCs (archived ones hidden when archiving is on), locations, trackers, purses and items.
+- **Shared library**: New **Library folders** setting (Notation tab). Notes inside the listed vault folders hold reusable reference material that any note can use. The library updates live as files are created, edited, renamed or deleted, and open views refresh when it changes. A library element supplies the *starting state*; a note that mentions it starts from that state and applies its own tags as changes on top (`dead` adds, `-friendly` removes, `HP-3` adjusts, `HP:3` replaces). The public API's output is unchanged: it still parses a note's own content only.
+  - **Tables**: define `tbl:` tables once and roll them from any note (roll command, live editor and reading mode). A table in the current note overrides a library table of the same name.
+  - **Elements**: `[N:]`, `[L:]`, `[PC:]`, `[Thread:]`, `[F:]` foes, `[R:]` rooms, `[Inv:]` items, `[Wealth:Owner|...]` purses and `[Clock:]` / `[Track:]` / `[Timer:]` trackers. Slot layouts (`[Inv:Slot 1|...]`) are not library elements. Archive tags from the library (e.g. `dead`) apply to NPC archiving, and a note can undo them (`Jonah|-dead`). Lookup is case-insensitive.
+  - **Foe templates**: foes also match by template, so `[F:Goblin 2]` and `[F:Thug A]` start from the library's `Goblin` and `Thug` (an exact entry wins). A bestiary note does not need `[COMBAT]` blocks. Every encounter starts from the template again.
+  - **Autocomplete**: library elements appear in suggestions before the note mentions them, labelled "Library", and are inserted as a bare name, so a library thread's state or tracker's value is not overwritten.
+  - Duplicate names across library files resolve alphabetically by path and are listed in settings.
+- **Tag accumulation rules (core spec §4.1)** now apply to NPC, location and PC tags, foe stats and inventory properties:
+  - Plain values add up; `-value` removes one; `old>new` (or `->`, `→`) replaces one; a leading `+` is optional.
+  - `category:value` replaces what the category held; `category:+x` / `category:-x` edit a list.
+  - Numbers are set or adjusted: `HP 6` sets, `HP-2`, `HP+3`, `hp +2` adjust. A number inside a stat list (`stat: HP 8, Stress 2`) is adjusted in place.
+  - Counts: `×12` replaces, `×-1` / `×+2` adjust, `×3>1` sets.
+  - A signed number only does arithmetic when there is a number to adjust, so tags such as `T-800` are left alone.
+- **Inventory (resource add-on spec)**:
+  - Counts written `×N` work like any count: `[Inv:Torch|×-1]` and `×+2` adjust, `×1` sets, `×3>1` / `×3→1` set it. A count written with `×` is still displayed with `×`.
+  - The count is optional. A property change is recognised by how it is written, so `[Inv:Short Sword|rusty>repaired]`, `[Inv:Spare Torches|where:cave mouth]` and `[Inv:Wand|charges-1]` change properties and leave the count alone. On an item the log already tracks, a plain word (`[Inv:Short Sword|enchanted]`) adds a property.
+  - Properties follow the core rules: `-x` removes, `old>new` replaces, `where:` / `owner:` are categories. `charges-1` spends one of `charges 2/5` and keeps the maximum (this also works for any `label N/M` tag, e.g. `HP 6/10`).
+  - On a first mention, a plain word still stays the quantity (`[Inv:Skeleton Key|unique]`), as it always has.
+- **Wealth per owner (resource add-on spec)**: `[Wealth:Kael|Gold 45]` names the owner, so each character or party fund is its own purse and several can coexist. Per currency, `Gold 45` sets, `Gold+15` / `Gold-8` adjust and `Gold 45→52` (also `->`, `>`) sets the new value, with the exact decimal arithmetic as before. In a log with exactly one named owner, an older owner-less `[Wealth:Gold 45]` is that owner's purse. The resources view shows one card per owner when there are several; a single purse looks as before.
+  - Public API (additive): `listWealthByOwner`, `wealthByOwner` on the parse results and JSON documents, and an optional `owner` on the serialize/upsert inputs. See `lonelog-api-changelog.md`.
+- **Progress trackers**: relative forms from the spec, `[Clock:Suspicion+1]`, `[Track:Escape +2]`, `[Timer:Dawn-1]`, advance or move back the tracker's current value.
+- **Rooms**: the current dungeon add-on form (`[R:4|status:active|storage room|exits:S R2, E R5]`, `status:+looted`, `status:-looted`, `exits:+N R3`). The older positional form keeps working.
+- **Documentation**: the README (English and Spanish) now has sections for the tag rules, the shared library, campaigns and upgrading, and the API guides (English and Spanish) have a "What the API reads" section and the parse-behaviour changes in their changelogs. Every example in the README is checked against the parser by `tests/docs-examples.test.ts`, so the docs cannot drift from the behaviour unnoticed.
+
+### Changed
+
+- `HP-2` and similar tags now adjust an existing `HP` value instead of being stored as a separate tag. A first mention with nothing to adjust is still kept as written.
+- Foe, PC and ally stats now accumulate through an encounter instead of the latest tag replacing the earlier ones, so `[F:Goblin 1|HP 6|AC 12]` followed by `[F:Goblin 1|HP 0|dead]` keeps `AC 12`.
+- A first mention applies the rules too: a leading `+` is dropped (`+captured` is `captured`) and `-tag` on something never seen is ignored.
+- The combined `wealth` total now adds owners up per currency. Before, the last `[Wealth:]` tag's amount overwrote everyone else's, so `[Wealth:Kael|Gold 45]` followed by `[Wealth:Mira|Gold 10]` reported 10. The API's wealth upsert no longer drops an owner or writes one owner's currencies into another's tag.
+- A thread's `Open>Closed` now sets the state to `Closed` (it used to store the literal text), and a bare mention or `[#Thread:X]` reference no longer resets a thread to `Open`.
+
 ## [1.6.6]
 
 ### Add

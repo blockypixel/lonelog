@@ -238,14 +238,17 @@ export interface LonelogApi {
 		parseContent(content: string): {
 			inventory: ParsedElements["inventory"];
 			wealth: ParsedElements["wealth"];
+			wealthByOwner: ParsedElements["wealthByOwner"];
 		};
 		parseFile(file: TFile): Promise<{
 			inventory: ParsedElements["inventory"];
 			wealth: ParsedElements["wealth"];
+			wealthByOwner: ParsedElements["wealthByOwner"];
 		}>;
 		listInventory(content: string): ParsedItem[];
 		getInventoryItem(content: string, name: string): ParsedItem | null;
 		listWealth(content: string): Array<{ currency: string; amount: string }>;
+		listWealthByOwner(content: string): LonelogApiWealthOwnerEntry[];
 		isEnabled(): boolean;
 		openView(): Promise<void>;
 		serialize: {
@@ -495,6 +498,8 @@ export interface LonelogApiLonelogJsonDocument {
 	rooms: ParsedElements["rooms"] extends Map<unknown, infer TValue> ? TValue[] : never;
 	inventory: ParsedElements["inventory"] extends Map<unknown, infer TValue> ? TValue[] : never;
 	wealth: Array<{ currency: string; amount: string }>;
+	/** Wealth per owner; owner is "" for the older owner-less form. */
+	wealthByOwner: LonelogApiWealthOwnerEntry[];
 	progress: ParsedProgress[];
 	sessions: ParsedElements["sessions"];
 	combat: Array<{
@@ -523,6 +528,8 @@ export interface LonelogApiPartylogJsonDocument {
 	rooms: PartylogParsedDocument["rooms"] extends Map<unknown, infer TValue> ? TValue[] : never;
 	inventory: PartylogParsedDocument["inventory"] extends Map<unknown, infer TValue> ? TValue[] : never;
 	wealth: Array<{ currency: string; amount: string }>;
+	/** Wealth per owner; owner is "" for the older owner-less form. */
+	wealthByOwner: LonelogApiWealthOwnerEntry[];
 	progress: PartylogParsedDocument["progress"];
 	combat: LonelogApiLonelogJsonDocument["combat"];
 	timeline: PartylogParsedDocument["timeline"];
@@ -552,6 +559,8 @@ export interface LonelogApiDungeonJsonDocument {
 export interface LonelogApiResourcesJsonDocument {
 	inventory: ParsedItem[];
 	wealth: Array<{ currency: string; amount: string }>;
+	/** Wealth per owner; owner is "" for the older owner-less form. */
+	wealthByOwner: LonelogApiWealthOwnerEntry[];
 }
 
 export interface LonelogApiCombatJsonDocument {
@@ -612,12 +621,26 @@ export interface LonelogApiInventoryMoveInput {
 }
 
 export interface LonelogApiWealthTagInput {
+	/** Whose purse this is (`[Wealth:Kael|Gold 45]`). Omit for the older owner-less form. */
+	owner?: string;
 	currencies: Record<string, string | number>;
 }
 
 export interface LonelogApiWealthCurrencyInput {
+	/**
+	 * Whose purse to change. Omit to change the purse of the last wealth tag in
+	 * the content, keeping its owner (or none).
+	 */
+	owner?: string;
 	currency: string;
 	amount: string | number;
+}
+
+export interface LonelogApiWealthOwnerEntry {
+	/** "" for the older owner-less form. */
+	owner: string;
+	currency: string;
+	amount: string;
 }
 
 export interface LonelogApiProgressTagInput {
@@ -948,17 +971,43 @@ function currenciesToRecord(currencies: Map<string, string>): Record<string, str
 function serializeWealthTag(input: LonelogApiWealthTagInput): string {
 	const currencyEntries: Array<[string, string | number]> = Object.entries(input.currencies);
 	const entries = currencyEntries.map(([currency, amount]) => `${currency} ${String(amount)}`);
-	return `[Wealth:${entries.join("|")}]`;
+	const owner = input.owner?.trim();
+	return `[Wealth:${(owner ? [owner, ...entries] : entries).join("|")}]`;
+}
+
+function wealthByOwnerToArray(purses: ParsedElements["wealthByOwner"]): LonelogApiWealthOwnerEntry[] {
+	return Array.from(purses.entries()).flatMap(([owner, purse]) =>
+		Array.from(purse.currencies.entries()).map(([currency, amount]) => ({ owner, currency, amount }))
+	);
 }
 
 function upsertWealthInContent(content: string, input: LonelogApiWealthCurrencyInput): LonelogApiMutationResult<string> {
-	const wealthRegex = /\[#?Wealth:[^\]]+\]/g;
-	const lastMatch = findLastMatch(content, wealthRegex);
+	const wealthRegex = /\[#?Wealth:([^\]]+)\]/g;
 	const parsed = NotationParser.parse(content);
-	const nextWealth = new Map(parsed.wealth);
+
+	// Each owner has their own purse, so only that purse is read and rewritten.
+	// With no owner given, the purse of the last wealth tag keeps its owner, so
+	// a tag such as [Wealth:Kael|Gold 45] never loses its name or takes in
+	// someone else's money.
+	const anyTag = findLastMatch(content, wealthRegex);
+	const owner = input.owner?.trim() ?? (anyTag ? NotationParser.wealthTagOwner(anyTag[1] ?? "") : "");
+
+	let lastMatch: RegExpExecArray | null = null;
+	wealthRegex.lastIndex = 0;
+	let candidate: RegExpExecArray | null;
+	while ((candidate = wealthRegex.exec(content)) !== null) {
+		if (NotationParser.wealthTagOwner(candidate[1] ?? "") === owner) lastMatch = candidate;
+	}
+
+	// An owner-less tag in a log with a single named owner is that owner's purse.
+	const purses = parsed.wealthByOwner;
+	const onlyPurse = owner === "" && purses.size === 1 ? Array.from(purses.values())[0] : undefined;
+	const purse = purses.get(owner) ?? onlyPurse;
+	const nextWealth = new Map<string, string>(purse?.currencies ?? []);
 	nextWealth.set(input.currency, String(input.amount));
 
 	const tag = serializeWealthTag({
+		owner: owner || undefined,
 		currencies: currenciesToRecord(nextWealth),
 	});
 
@@ -1008,6 +1057,7 @@ function toLonelogJson(parsed: ParsedElements): LonelogApiLonelogJsonDocument {
 		rooms: mapValuesToArray(parsed.rooms),
 		inventory: mapValuesToArray(parsed.inventory),
 		wealth: mapEntriesToKeyValueArray(parsed.wealth),
+		wealthByOwner: wealthByOwnerToArray(parsed.wealthByOwner),
 		progress: parsed.progress,
 		sessions: parsed.sessions,
 		combat: serializeCombatEncounters(parsed.combat),
@@ -1026,6 +1076,7 @@ function toPartylogJson(parsed: PartylogParsedDocument): LonelogApiPartylogJsonD
 		rooms: mapValuesToArray(parsed.rooms),
 		inventory: mapValuesToArray(parsed.inventory),
 		wealth: mapEntriesToKeyValueArray(parsed.wealth),
+		wealthByOwner: wealthByOwnerToArray(parsed.wealthByOwner),
 		progress: parsed.progress,
 		combat: serializeCombatEncounters(parsed.combat),
 		timeline: parsed.timeline,
@@ -1059,6 +1110,7 @@ function toResourcesJson(parsed: ParsedElements): LonelogApiResourcesJsonDocumen
 	return {
 		inventory: mapValuesToArray(parsed.inventory),
 		wealth: mapEntriesToKeyValueArray(parsed.wealth),
+		wealthByOwner: wealthByOwnerToArray(parsed.wealthByOwner),
 	};
 }
 
@@ -1753,22 +1805,26 @@ export function createLonelogApi(host: LonelogApiHost): {
 			parseContent(content: string): {
 				inventory: ParsedElements["inventory"];
 				wealth: ParsedElements["wealth"];
+				wealthByOwner: ParsedElements["wealthByOwner"];
 			} {
 				const parsed = NotationParser.parse(content);
 				return {
 					inventory: parsed.inventory,
 					wealth: parsed.wealth,
+					wealthByOwner: parsed.wealthByOwner,
 				};
 			},
 			async parseFile(file: TFile): Promise<{
 				inventory: ParsedElements["inventory"];
 				wealth: ParsedElements["wealth"];
+				wealthByOwner: ParsedElements["wealthByOwner"];
 			}> {
 				const content = await readMarkdownFile(host, file);
 				const parsed = NotationParser.parse(content);
 				return {
 					inventory: parsed.inventory,
 					wealth: parsed.wealth,
+					wealthByOwner: parsed.wealthByOwner,
 				};
 			},
 			listInventory(content: string): ParsedItem[] {
@@ -1782,6 +1838,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					currency,
 					amount,
 				}));
+			},
+			listWealthByOwner(content: string): LonelogApiWealthOwnerEntry[] {
+				return wealthByOwnerToArray(NotationParser.parse(content).wealthByOwner);
 			},
 			isEnabled(): boolean {
 				return host.settings.enableResourceAddon;

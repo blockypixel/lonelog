@@ -9,6 +9,7 @@ import { tokenizeLines, getTokenClass, Token } from "./lonelog-tokenizer";
 import { DiceRoller } from "./dice-roller";
 import { CardRoller } from "./card-roller";
 import { TableResolver } from "./table-resolver";
+import { withLibraryTables } from "../library/library-index";
 import { RollManager } from "./roll-manager";
 import { LonelogSettings, getParserOptions } from "../settings";
 
@@ -79,7 +80,7 @@ function renderLine(
 				const rawLineAtRoll = docLines[absoluteLineNum];
 				if (rawLineAtRoll === undefined) return;
 
-				const tables = TableResolver.parseTables(content);
+				const tables = withLibraryTables(TableResolver.parseTables(content));
 					const isGenHeader = asString(rawLineAtRoll).trimStart().toLowerCase().startsWith("gen:");
 				
 				const lineChanges = new Map<number, string>();

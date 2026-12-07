@@ -84,7 +84,7 @@ export class SceneNavigatorView extends ItemView {
 		// If a new refresh has started, don't proceed with this one
 		if (refreshId !== this.lastRefreshId) return;
 
-		const options = this.plugin ? getParserOptions(this.plugin.settings) : undefined;
+		const options = this.plugin ? getParserOptions(this.plugin.settings, activeFile.path) : undefined;
 		const parsed = NotationParser.parse(content, options);
 		this.sessions = parsed.sessions;
 

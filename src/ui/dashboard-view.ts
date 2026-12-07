@@ -79,7 +79,7 @@ export class DashboardView extends ItemView {
 
 		this.currentFile = activeFile;
 		const content = await this.app.vault.read(activeFile);
-		this.elements = NotationParser.parse(content, getParserOptions(this.plugin.settings));
+		this.elements = NotationParser.parse(content, getParserOptions(this.plugin.settings, activeFile.path));
 
 		// --- HEADER ---
 		this.renderHeader(container, activeFile.basename);

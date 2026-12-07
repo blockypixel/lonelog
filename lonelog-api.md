@@ -37,6 +37,18 @@ For third-party consumers, the official rule is:
 - `json.*` = stable serializable snapshots
 - `adapters.*` = fastest integration path for current-note and file-based consumers
 
+### What the API reads
+
+`parse.*`, `json.*` and `adapters.*` read exactly the text or file you give them, so their output depends only on that text.
+
+- The **shared library** and **campaigns** are not applied. In the plugin's own views a note can start from library or earlier-session state (for example `[N:Jonah]` showing the library's tags); the API never does, and the optional `fromLibrary` flag on parsed elements is never set by it.
+- The **tag accumulation rules** are applied *within* the text. A later tag changes what an earlier one in the same text set: `[N:Jonah|HP 8]` followed by `[N:Jonah|hp -2]` parses to the tag `HP 6`, and `[Thread:Escape|Open>Closed]` parses to the state `Closed`.
+
+```ts
+const parsed = api.parse.content("[N:Jonah|HP 8]\n[N:Jonah|hp -2]");
+parsed.npcs.get("Jonah")?.tags; // ["HP 6"]
+```
+
 ## API areas
 
 | Area | Purpose |
@@ -103,7 +115,8 @@ These outputs are the official transport-safe contract for external consumers.
 
 ### `api.json.lonelog.content/file`
 - NPCs, locations, threads, PCs, rooms, inventory as arrays
-- wealth as `{ currency, amount }[]`
+- wealth as `{ currency, amount }[]` (combined across owners)
+- `wealthByOwner` as `{ owner, currency, amount }[]` (`owner` is `""` for the older owner-less `[Wealth:Gold 45]` form)
 - combat as serializable encounter arrays
 
 ### `api.json.partylog.content/file`
@@ -153,9 +166,12 @@ console.log(progress.progress);
 - `parseFile`
 - `listInventory`
 - `getInventoryItem`
-- `listWealth`
+- `listWealth` (combined across owners)
+- `listWealthByOwner`
 - `isEnabled`
 - `openView`
+
+`parseContent` / `parseFile` also return `wealthByOwner`. `serialize.wealthTag` and `mutate.upsertWealthInContent` accept an optional `owner`; with none given, the purse of the last wealth tag is changed and keeps its owner.
 
 ### Combat
 - `parseContent`

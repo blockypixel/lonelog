@@ -84,7 +84,7 @@ export class PartylogDashboardView extends ItemView {
 
 		this.currentFile = activeFile;
 		const content = await this.app.vault.read(activeFile);
-		const parsed = PartylogParser.parse(content, getParserOptions(this.plugin.settings));
+		const parsed = PartylogParser.parse(content, getParserOptions(this.plugin.settings, activeFile.path));
 
 		this.renderHeader(container, activeFile.basename, parsed);
 

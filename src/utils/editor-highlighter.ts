@@ -11,6 +11,7 @@ import { tokenizeLines, getTokenClass, Token } from "./lonelog-tokenizer";
 import { DiceRoller } from "./dice-roller";
 import { CardRoller } from "./card-roller";
 import { TableResolver } from "./table-resolver";
+import { withLibraryTables } from "../library/library-index";
 import { RollManager } from "./roll-manager";
 import { LonelogSettings, getParserOptions } from "../settings";
 
@@ -98,7 +99,7 @@ class DiceWidget extends WidgetType {
 		// 1. Detection: Are we on a gen: header?
 		const isGenHeader = lineText.trimStart().toLowerCase().startsWith("gen:");
 		const fullContent = asString(view.state.doc.toString());
-		const tables = TableResolver.parseTables(fullContent);
+		const tables = withLibraryTables(TableResolver.parseTables(fullContent));
 
 		if (isGenHeader) {
 			// Roll all indented lines below

@@ -19,10 +19,16 @@ import { lonelogBlockProcessor, lonelogGlobalProcessor } from "./utils/reading-h
 import { lonelogEditorPlugin } from "./utils/editor-highlighter";
 import { createLonelogApi, type LonelogApi } from "./api";
 import { NotationParser } from "./utils/parser";
+import { LibraryIndex, setActiveLibrary } from "./library/library-index";
+import { setCampaignResolver } from "./library/registry";
+import { CampaignIndex } from "./campaign/campaign-index";
+import { CampaignView, CAMPAIGN_VIEW_TYPE } from "./ui/campaign-view";
 
 export default class LonelogPlugin extends Plugin {
 	settings: LonelogSettings;
 	autoComplete: LonelogAutoComplete;
+	library!: LibraryIndex<TFile>;
+	campaigns!: CampaignIndex<TFile>;
 	api!: LonelogApi;
 	private apiInternal!: ReturnType<typeof createLonelogApi>["internal"];
 
@@ -30,9 +36,65 @@ export default class LonelogPlugin extends Plugin {
 		console.debug("Loading Lonelog plugin");
 
 		await this.loadSettings();
+
 		const apiBundle = createLonelogApi(this);
 		this.api = apiBundle.api;
 		this.apiInternal = apiBundle.internal;
+
+		// Shared reference library (tables and base entities). Vault is not fully indexed yet at
+		// onload, so the first scan and the vault listeners wait for layout ready.
+		this.library = new LibraryIndex<TFile>(
+			this.app.vault,
+			this.settings.libraryFolders,
+			() => {
+				// Library contents changed: drop stale parses and refresh open views.
+				NotationParser.clearCache();
+				this.autoComplete?.invalidateCache();
+				this.apiInternal.emitSettingsChanged();
+				// Campaign state is built on top of the library, so it follows it.
+				this.campaigns?.recomputeAll();
+			}
+		);
+		setActiveLibrary(this.library);
+
+		// Campaigns: each listed folder is one campaign; a session starts from what
+		// the sessions before it left (over the library).
+		this.campaigns = new CampaignIndex<TFile>(
+			this.app.vault,
+			this.settings.campaignFolders,
+			() => this.library,
+			() => {
+				NotationParser.clearCache();
+				this.autoComplete?.invalidateCache();
+				this.apiInternal.emitSettingsChanged();
+			}
+		);
+		setCampaignResolver((path) => this.campaigns.layerFor(path));
+
+		this.app.workspace.onLayoutReady(() => {
+			// Campaigns sit on the library, so they are built once it is.
+			void this.library.rebuild().then(() => this.campaigns.rebuild());
+			this.registerEvent(this.app.vault.on("create", (file) => {
+				if (!(file instanceof TFile)) return;
+				void this.library.upsert(file);
+				void this.campaigns.upsert(file);
+			}));
+			this.registerEvent(this.app.vault.on("modify", (file) => {
+				if (!(file instanceof TFile)) return;
+				void this.library.upsert(file);
+				void this.campaigns.upsert(file);
+			}));
+			this.registerEvent(this.app.vault.on("delete", (file) => {
+				if (!(file instanceof TFile)) return;
+				this.library.remove(file.path);
+				this.campaigns.remove(file.path);
+			}));
+			this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
+				if (!(file instanceof TFile)) return;
+				void this.library.rename(oldPath, file);
+				void this.campaigns.rename(oldPath, file);
+			}));
+		});
 
 		// Set locale from settings
 		setLocale(this.settings.locale || "en");
@@ -99,6 +161,10 @@ export default class LonelogPlugin extends Plugin {
 			PARTYLOG_DASHBOARD_VIEW_TYPE,
 			(leaf) => new PartylogDashboardView(leaf, this)
 		);
+		this.registerView(
+			CAMPAIGN_VIEW_TYPE,
+			(leaf) => new CampaignView(leaf, this)
+		);
 
 		// Detach all views
 		this.app.workspace.detachLeavesOfType(PROGRESS_VIEW_TYPE);
@@ -109,6 +175,7 @@ export default class LonelogPlugin extends Plugin {
 		this.app.workspace.detachLeavesOfType(DUNGEON_VIEW_TYPE);
 		this.app.workspace.detachLeavesOfType(RESOURCE_VIEW_TYPE);
 		this.app.workspace.detachLeavesOfType(PARTYLOG_DASHBOARD_VIEW_TYPE);
+		this.app.workspace.detachLeavesOfType(CAMPAIGN_VIEW_TYPE);
 
 		// Register auto-completion
 		this.autoComplete = new LonelogAutoComplete(this.app, this);
@@ -171,6 +238,8 @@ export default class LonelogPlugin extends Plugin {
 	}
 
 	onunload() {
+		setActiveLibrary(null);
+		setCampaignResolver(null);
 		removeHighlightColors();
 		window.activeDocument.body.classList.remove("ll-reduced-boldness");
 		console.debug("Unloading Lonelog plugin");
@@ -194,6 +263,11 @@ export default class LonelogPlugin extends Plugin {
 
 	async saveSettings() {
 		await this.saveData(this.settings);
+		if (this.library.setFolders(this.settings.libraryFolders)) {
+			void this.library.rebuild().then(() => this.campaigns.rebuild());
+		} else if (this.campaigns.setFolders(this.settings.campaignFolders)) {
+			void this.campaigns.rebuild();
+		}
 		NotationParser.clearCache();
 		this.autoComplete?.invalidateCache();
 		this.apiInternal.emitSettingsChanged();
@@ -533,6 +607,14 @@ export default class LonelogPlugin extends Plugin {
 			name: t("commands.open-resources"), // I need to add this
 			callback: () => {
 				void this.activateView(RESOURCE_VIEW_TYPE);
+			},
+		});
+
+		this.addCommand({
+			id: "open-campaign",
+			name: t("commands.open-campaign"),
+			callback: () => {
+				void this.activateView(CAMPAIGN_VIEW_TYPE);
 			},
 		});
 
