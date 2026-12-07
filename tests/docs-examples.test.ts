@@ -1,5 +1,5 @@
 /**
- * Keeps the README honest: every example it shows (the tag-rule table, the other
+ * Keeps the README honest: every example it shows (the quick start, the tag-rule table, the other
  * element types, the library example and the campaign example) is run through
  * the real parser. If behaviour changes, either this test or the README is
  * wrong, and one of them has to be fixed.
@@ -14,6 +14,55 @@ import { applyTagChanges } from "../src/utils/tag-rules";
 
 const a = (before: string[], change: string) => applyTagChanges(before, [change]);
 const p = (s: string, o = {}) => { NotationParser.clearCache(); return NotationParser.parse(s, o); };
+
+describe("README quick start", () => {
+	it("English", () => {
+		const parsed = p([
+			"## Session 1",
+			"### S1 *Old mill, dusk*",
+			"",
+			"```lonelog",
+			"@ Search the mill for the missing courier",
+			"d: 2d6",
+			"=> A bloodstained satchel. [Thread:Missing courier|Open]",
+			"",
+			"? Is anyone still here?",
+			"-> Yes, but they are scared",
+			"=> [N:Jonah|HP 8|wary] steps out. [Clock:Nightfall 1/4]",
+			"",
+			"@ Talk him down",
+			"=> [N:Jonah|wary>friendly] saw riders heading north. [Clock:Nightfall+1]",
+			"```",
+		].join("\n"));
+		expect(parsed.npcs.get("Jonah")?.tags).toEqual(["HP 8", "friendly"]);
+		expect(parsed.threads.get("Missing courier")?.state).toBe("Open");
+		expect(parsed.progress).toHaveLength(1);
+		expect(parsed.progress[0]).toMatchObject({ name: "Nightfall", current: 2, max: 4 });
+	});
+	it("Spanish", () => {
+		const parsed = p([
+			"## Session 1",
+			"### S1 *Viejo molino, anochecer*",
+			"",
+			"```lonelog",
+			"@ Busco en el molino al mensajero desaparecido",
+			"d: 2d6",
+			"=> Una bolsa manchada de sangre. [Thread:Mensajero desaparecido|Open]",
+			"",
+			"? ¿Queda alguien aquí?",
+			"-> Sí, pero tiene miedo",
+			"=> [N:Jonah|HP 8|receloso] sale a la luz. [Clock:Noche 1/4]",
+			"",
+			"@ Intento calmarlo",
+			"=> [N:Jonah|receloso>amistoso] vio jinetes hacia el norte. [Clock:Noche+1]",
+			"```",
+		].join("\n"));
+		expect(parsed.npcs.get("Jonah")?.tags).toEqual(["HP 8", "amistoso"]);
+		expect(parsed.threads.get("Mensajero desaparecido")?.state).toBe("Open");
+		expect(parsed.progress).toHaveLength(1);
+		expect(parsed.progress[0]).toMatchObject({ name: "Noche", current: 2, max: 4 });
+	});
+});
 
 describe("README tag-rule table", () => {
 	it.each([
