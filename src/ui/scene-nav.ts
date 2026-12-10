@@ -9,7 +9,7 @@ import { getParserOptions, subscribeToSettingsChange } from "../settings";
 import type LonelogPlugin from "../main";
 import { jumpToLine } from "./jump-to-line";
 
-export const SCENE_NAV_TYPE = "lonelog-scene-nav";
+export const SCENE_NAV_TYPE = "blocky-lonelog-scene-nav";
 
 export class SceneNavigatorView extends ItemView {
 	private sessions: ParsedSession[] = [];

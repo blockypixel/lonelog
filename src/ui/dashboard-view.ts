@@ -10,7 +10,7 @@ import LonelogPlugin from "../main";
 import { getParserOptions, subscribeToSettingsChange } from "../settings";
 import { jumpToLine } from "./jump-to-line";
 
-export const DASHBOARD_VIEW_TYPE = "lonelog-dashboard";
+export const DASHBOARD_VIEW_TYPE = "blocky-lonelog-dashboard";
 
 export class DashboardView extends ItemView {
 	private currentFile: TFile | null = null;

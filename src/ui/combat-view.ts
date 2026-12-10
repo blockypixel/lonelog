@@ -4,7 +4,7 @@ import { t } from "../i18n/i18n";
 import { getParserOptions, subscribeToSettingsChange } from "../settings";
 import type LonelogPlugin from "../main";
 
-export const COMBAT_VIEW_TYPE = "lonelog-combat-view";
+export const COMBAT_VIEW_TYPE = "blocky-lonelog-combat-view";
 
 export class CombatTrackerView extends ItemView {
 	private plugin?: LonelogPlugin;

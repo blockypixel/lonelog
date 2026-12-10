@@ -10,6 +10,7 @@ Este archivo registra la API pública de Lonelog de forma independiente al chang
 - Indicador opcional `fromLibrary` en entidades, hilos, salas, contadores, objetos, bolsas de riqueza y combatientes parseados. La API nunca lo establece: la biblioteca compartida y las campañas no se aplican a lo que parsea la API.
 
 ### Cambiado
+- El ID del plugin ahora es `blocky-lonelog` (fork BlockyLoneLog), así que la instancia se obtiene con `app.plugins.plugins["blocky-lonelog"]`. `info.get()` devuelve el nuevo ID y nombre.
 - Los resultados parseados siguen las reglas de acumulación de etiquetas de Lonelog v1.7 *dentro del texto parseado*. Las formas de los campos no cambian:
   - Etiquetas de entidades, estadísticas de enemigos/PJ/aliados y propiedades de inventario: `HP-2` / `hp +2` ajustan un número, `×-1` ajusta una cantidad, `old>new` reemplaza, `categoría:valor` reemplaza una categoría y `-etiqueta` quita. Un número con signo sin número que ajustar se conserva tal como está escrito.
   - Las estadísticas de combate ahora se acumulan durante un encuentro. Antes, la última etiqueta reemplazaba a las anteriores.

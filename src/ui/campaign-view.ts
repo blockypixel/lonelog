@@ -11,7 +11,7 @@ import { subscribeToSettingsChange } from "../settings";
 import { buildCampaignOverview, type OverviewEntity } from "../campaign/campaign-overview";
 import type LonelogPlugin from "../main";
 
-export const CAMPAIGN_VIEW_TYPE = "lonelog-campaign-view";
+export const CAMPAIGN_VIEW_TYPE = "blocky-lonelog-campaign-view";
 
 export class CampaignView extends ItemView {
 	private plugin?: LonelogPlugin;

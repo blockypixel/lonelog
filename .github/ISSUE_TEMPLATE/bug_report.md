@@ -23,7 +23,7 @@ assignees: Snifer
 ## Environment
 - OS: 
 - Python version: 
-- lonelog version: 
+- BlockyLoneLog version: 
 
 ## Additional Context
 <!-- Logs, screenshots, or any other relevant info -->

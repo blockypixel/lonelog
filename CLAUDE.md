@@ -1,4 +1,6 @@
-# Lonelog for Obsidian: notes for AI agents and contributors
+# BlockyLoneLog (Lonelog for Obsidian fork): notes for AI agents and contributors
+
+Plugin id `blocky-lonelog`, name BlockyLoneLog: an AI-assisted fork of `Snifer/lonelog` (id `lonelog`) that installs alongside it. Keep view types prefixed `blocky-lonelog-`; the `lonelog`/`partylog` code-block languages and the notation stay as they are. Work goes straight to `master` (James prefers direct commits to PRs).
 
 Obsidian plugin for the Lonelog solo-TTRPG notation. Spec: `github.com/lonelog/lonelog` (`docs/en/lonelog.md`, v1.7.0 when last read). The spec is CC BY-SA: do not paste its text or examples into this repo; write original ones.
 

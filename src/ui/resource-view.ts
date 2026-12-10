@@ -10,7 +10,7 @@ import { getParserOptions, subscribeToSettingsChange } from "../settings";
 import type LonelogPlugin from "../main";
 import { jumpToLine } from "./jump-to-line";
 
-export const RESOURCE_VIEW_TYPE = "lonelog-resource-view";
+export const RESOURCE_VIEW_TYPE = "blocky-lonelog-resource-view";
 
 export class ResourceStatusView extends ItemView {
 	private elements: ParsedElements | null = null;

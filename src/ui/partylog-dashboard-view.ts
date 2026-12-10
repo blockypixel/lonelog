@@ -10,7 +10,7 @@ import {
 import { ParsedEntity, ParsedSession, ParsedThread, partitionArchivedEntities } from "../utils/parser";
 import { jumpToLine } from "./jump-to-line";
 
-export const PARTYLOG_DASHBOARD_VIEW_TYPE = "lonelog-partylog-dashboard";
+export const PARTYLOG_DASHBOARD_VIEW_TYPE = "blocky-lonelog-partylog-dashboard";
 
 type PartylogTab = "overview" | "scenes" | "threads" | "timeline" | "roster" | "recap";
 

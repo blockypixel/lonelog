@@ -10,6 +10,7 @@ This file tracks the public Lonelog API independently from the general plugin ch
 - Optional `owner` on `LonelogApiWealthTagInput` and `LonelogApiWealthCurrencyInput`
 
 ### Changed
+- The plugin id is now `blocky-lonelog` (BlockyLoneLog fork), so get the instance from `app.plugins.plugins["blocky-lonelog"]`. `info.get()` reports the new id and name.
 - Parsed results follow the Lonelog v1.7 tag accumulation rules *within the text being parsed*. Existing field shapes are unchanged:
   - Entity tags, foe/PC/ally stats and inventory properties: `HP-2` / `hp +2` adjust a number, `×-1` adjusts a count, `old>new` replaces, `category:value` replaces a category, and `-tag` removes. A signed number with no number to adjust is kept as written.
   - Combat stats now accumulate through an encounter. Before, the latest tag replaced the earlier ones.

@@ -225,8 +225,8 @@ describe("Lonelog public API", () => {
 		await api.views.openPartylogDashboard();
 		api.views.openViewSelector();
 
-		expect(activateView).toHaveBeenCalledWith("lonelog-dashboard");
-		expect(activateView).toHaveBeenCalledWith("lonelog-partylog-dashboard");
+		expect(activateView).toHaveBeenCalledWith("blocky-lonelog-dashboard");
+		expect(activateView).toHaveBeenCalledWith("blocky-lonelog-partylog-dashboard");
 		expect(showViewSelectorMenu).toHaveBeenCalledWith(undefined);
 	});
 
@@ -341,7 +341,7 @@ describe("Lonelog public API", () => {
 		expect(api.dungeon.listRooms("[R:12|open|Hallway|exits north]")).toHaveLength(1);
 		expect(api.dungeon.getRoom("[R:12|open|Hallway|exits north]", "12")?.description).toBe("Hallway");
 		expect(api.dungeon.getLatestRoom("[R:12|open|Hallway|exits north]", "12")?.description).toBe("Hallway");
-		expect(activateView).toHaveBeenCalledWith("lonelog-dungeon-view");
+		expect(activateView).toHaveBeenCalledWith("blocky-lonelog-dungeon-view");
 	});
 
 	test("serializes and mutates dungeon through the public API", async () => {
@@ -425,7 +425,7 @@ describe("Lonelog public API", () => {
 		expect(api.resources.listInventory("[Inv:Torch|3]\n[Wealth:Gold 45]")).toHaveLength(1);
 		expect(api.resources.getInventoryItem("[Inv:Torch|3]\n[Wealth:Gold 45]", "Torch")?.quantity).toBe("3");
 		expect(api.resources.listWealth("[Inv:Torch|3]\n[Wealth:Gold 45]")).toEqual([{ currency: "Gold", amount: "45" }]);
-		expect(activateView).toHaveBeenCalledWith("lonelog-resource-view");
+		expect(activateView).toHaveBeenCalledWith("blocky-lonelog-resource-view");
 	});
 
 	test("serializes and mutates resources through the public API", async () => {
@@ -558,8 +558,8 @@ describe("Lonelog public API", () => {
 		expect(api.progress.get("[Clock:Ritual 2/6]", "Ritual", "clock")?.current).toBe(2);
 		expect(api.progress.getLatestTrack("[Track:Ritual 1/6]\n[Track:Ritual 3/6]", "Ritual")?.current).toBe(3);
 		expect(progressFromFile.some((item) => item.name === "Ritual")).toBe(true);
-		expect(activateView).toHaveBeenCalledWith("lonelog-combat-view");
-		expect(activateView).toHaveBeenCalledWith("lonelog-progress-view");
+		expect(activateView).toHaveBeenCalledWith("blocky-lonelog-combat-view");
+		expect(activateView).toHaveBeenCalledWith("blocky-lonelog-progress-view");
 	});
 
 	test("serializes and mutates combat through the public API", async () => {
@@ -734,7 +734,7 @@ describe("Lonelog public API", () => {
 		expect(openThreads).toEqual([{ name: "Escort Prince", state: "Open" }]);
 		expect(activeGoals).toEqual([{ name: "Escort the Prince", state: "Active", type: "goal" }]);
 		expect(partyResource).toEqual({ key: "Gold", value: "150" });
-		expect(activateView).toHaveBeenCalledWith("lonelog-partylog-dashboard");
+		expect(activateView).toHaveBeenCalledWith("blocky-lonelog-partylog-dashboard");
 	});
 
 	test("serializes and mutates partylog through the public API", async () => {

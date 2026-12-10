@@ -1,7 +1,7 @@
 import { Menu, MenuItem, Plugin, TFile } from "obsidian";
 import { setLocale, t } from "./i18n/i18n";
 import {
-	DEFAULT_SETTINGS, LonelogSettings, LonelogSettingTab, applyHighlightColors, removeHighlightColors
+	DEFAULT_SETTINGS, LonelogSettings, LonelogSettingTab, applyHighlightColors, removeHighlightColors, migrateViewType
 } from "./settings";
 import { NotationCommands } from "./commands/notation";
 import { TemplateCommands } from "./commands/templates";
@@ -23,6 +23,10 @@ import { LibraryIndex, setActiveLibrary } from "./library/library-index";
 import { setCampaignResolver } from "./library/registry";
 import { CampaignIndex } from "./campaign/campaign-index";
 import { CampaignView, CAMPAIGN_VIEW_TYPE } from "./ui/campaign-view";
+
+/** Plugin id of the upstream Lonelog plugin this fork was made from. */
+const ORIGINAL_PLUGIN_ID = "lonelog";
+
 
 export default class LonelogPlugin extends Plugin {
 	settings: LonelogSettings;
@@ -104,14 +108,19 @@ export default class LonelogPlugin extends Plugin {
 
 		// Register reading mode highlighting (if enabled)
 		if (this.settings.enableReadingHighlighting) {
-			this.registerMarkdownCodeBlockProcessor(
-				"lonelog",
-				lonelogBlockProcessor(this.app, this.settings)
-			);
-			this.registerMarkdownCodeBlockProcessor(
-				"partylog",
-				lonelogBlockProcessor(this.app, this.settings)
-			);
+			// The original Lonelog plugin registers the same code block languages. Obsidian allows
+			// one processor per language, so if it is enabled too, it keeps them and this plugin
+			// skips them instead of failing to load.
+			for (const language of ["lonelog", "partylog"]) {
+				try {
+					this.registerMarkdownCodeBlockProcessor(
+						language,
+						lonelogBlockProcessor(this.app, this.settings)
+					);
+				} catch (error) {
+					console.warn(`BlockyLoneLog: "${language}" code blocks are handled by another plugin.`, error);
+				}
+			}
 
 			// Register global notation processor if enabled
 			if (this.settings.enableGlobalNotation) {
@@ -254,11 +263,26 @@ export default class LonelogPlugin extends Plugin {
 	}
 
 	async loadSettings() {
-		this.settings = Object.assign(
-			{},
-			DEFAULT_SETTINGS,
-			await this.loadData() as Partial<LonelogSettings>
-		);
+		const saved = (await this.loadData() as Partial<LonelogSettings> | null)
+			?? await this.loadOriginalPluginSettings();
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
+		this.settings.defaultRibbonView = migrateViewType(this.settings.defaultRibbonView);
+	}
+
+	/**
+	 * BlockyLoneLog has its own plugin id, so it starts with no data.json of its own. On that
+	 * first run, copy the settings of the original Lonelog plugin if the vault has them. They
+	 * are only read; the original plugin's folder is left untouched.
+	 */
+	private async loadOriginalPluginSettings(): Promise<Partial<LonelogSettings> | null> {
+		const path = `${this.app.vault.configDir}/plugins/${ORIGINAL_PLUGIN_ID}/data.json`;
+		try {
+			if (!(await this.app.vault.adapter.exists(path))) return null;
+			const data: unknown = JSON.parse(await this.app.vault.adapter.read(path));
+			return data && typeof data === "object" ? data : null;
+		} catch {
+			return null;
+		}
 	}
 
 	async saveSettings() {

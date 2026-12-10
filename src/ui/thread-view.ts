@@ -16,7 +16,7 @@ import { getParserOptions, subscribeToSettingsChange } from "../settings";
 import type LonelogPlugin from "../main";
 import { jumpToLine } from "./jump-to-line";
 
-export const THREAD_VIEW_TYPE = "lonelog-thread-view";
+export const THREAD_VIEW_TYPE = "blocky-lonelog-thread-view";
 
 export class ThreadBrowserView extends ItemView {
 	private parsedElements: ParsedElements | null = null;

@@ -1,19 +1,33 @@
-# Lonelog para Obsidian - Diario para Solo TTRPG
+# BlockyLoneLog: Lonelog para Obsidian
 [![Obsidian](https://img.shields.io/badge/Obsidian-Plugin-7C3AED?logo=obsidian)](https://obsidian.md/plugins)
-[![version](https://img.shields.io/badge/version-1.6.6-blue.svg)](https://github.com/blockypixel/lonelog/releases)
+[![release](https://img.shields.io/github/v/release/blockypixel/lonelog?sort=semver)](https://github.com/blockypixel/lonelog/releases)
 [![license](https://img.shields.io/badge/license-0--BSD-green.svg)](LICENSE)
 ![GitHub Downloads](https://img.shields.io/github/downloads/blockypixel/lonelog/total?logo)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-ff5f5f?logo=ko-fi&logoColor=white)](https://ko-fi.com/bastiondeldino)
-
 Read this in English: [README.md](README.md)
 
 ![Lonelog Obsidian Plug-in Logo](./assets/lonelog-obsidian-logo.png)
 
-**Lonelog para Obsidian** optimiza el registro de tus partidas de rol en solitario y en grupo integrando el estándar de [notación Lonelog](https://zeruhur.itch.io/lonelog) en tu bóveda y extendiéndolo con el add-on Partylog para sesiones grupales. Así puedes centrarte en la historia mientras mantienes las mecánicas organizadas, visibles y ágiles.
+**BlockyLoneLog** optimiza el registro de tus partidas de rol en solitario y en grupo integrando el estándar de [notación Lonelog](https://zeruhur.itch.io/lonelog) en tu bóveda y extendiéndolo con el add-on Partylog para sesiones grupales. Así puedes centrarte en la historia mientras mantienes las mecánicas organizadas, visibles y ágiles.
 
-Este repositorio, [blockypixel/lonelog](https://github.com/blockypixel/lonelog), es un fork del plugin original, [Snifer/lonelog](https://github.com/Snifer/lonelog).
+## Sobre este fork
 
-**Contenido:** [Funcionalidades](#funcionalidades) · [Instalación](#instalación) · [Primeros pasos](#primeros-pasos) · [Comandos y vistas](#comandos-y-vistas) · [Add-ons](#add-ons) · [Reglas de etiquetas](#reglas-de-etiquetas) · [Biblioteca compartida](#biblioteca-compartida) · [Campañas](#campañas) · [Actualización](#actualización) · [Solución de problemas](#solución-de-problemas) · [API pública](#api-pública) · [Desarrollo](#desarrollo)
+BlockyLoneLog es un **fork hecho con ayuda de IA** de [Lonelog para Obsidian](https://github.com/Snifer/lonelog), de [Snifer](https://www.youtube.com/@BastiondelDinosaurio). La mayoría de los cambios desde el fork se escribieron con Claude (un modelo de IA) y los revisó el mantenedor. Todo el mérito del plugin original es de sus autores; consulta los [créditos](#créditos).
+
+Tiene su propio ID de plugin, `blocky-lonelog`, así que puede instalarse junto al **Lonelog** original sin que uno reemplace al otro. Si ambos están activos, solo uno puede mostrar los bloques de código `lonelog` y `partylog` en el modo lectura (el que cargue primero), así que en la práctica activa uno solo.
+
+Lo que este fork añade al original:
+
+- **[Reglas de etiquetas](#reglas-de-etiquetas)** de Lonelog v1.7: escribe solo lo que cambia (`HP-2`, `-injured`, `old>new`) y los PNJ, lugares, PJ, enemigos y objetos mantienen el total.
+- **[Biblioteca compartida](#biblioteca-compartida):** guarda PNJ, enemigos, salas, objetos, bolsas, contadores y tablas `tbl:` en carpetas de biblioteca y úsalos desde cualquier nota. Plantillas de enemigos (`Goblin 2` parte de `Goblin`).
+- **[Campañas](#campañas):** una carpeta de notas de sesión en la que cada sesión continúa la anterior, con una vista de campaña.
+- **Inventario y riqueza** al día con el add-on de recursos: cantidades con `×`, propiedades de objetos y una bolsa por propietario (`[Wealth:Kael|Gold 45]`).
+- **Progreso y salas:** cambios relativos de contadores (`[Clock:Suspicion+1]`) y la forma actual de las salas (`status:+looted`, `exits:+N R3`).
+- **Correcciones:** los enlaces de los paneles saltan a la línea correcta y el rastreador de combate lee bloques de estadísticas de varias líneas.
+- **Releases empaquetadas para [BRAT](#brat-recomendado)**, publicadas automáticamente por GitHub Actions.
+
+La lista completa está en [`CHANGELOG.md`](./CHANGELOG.md) (desde la versión 1.7.0).
+
+**Contenido:** [Sobre este fork](#sobre-este-fork) · [Funcionalidades](#funcionalidades) · [Instalación](#instalación) · [Primeros pasos](#primeros-pasos) · [Comandos y vistas](#comandos-y-vistas) · [Add-ons](#add-ons) · [Reglas de etiquetas](#reglas-de-etiquetas) · [Biblioteca compartida](#biblioteca-compartida) · [Campañas](#campañas) · [Actualización](#actualización) · [Solución de problemas](#solución-de-problemas) · [API pública](#api-pública) · [Desarrollo](#desarrollo)
 
 ## Funcionalidades
 
@@ -31,7 +45,24 @@ Este repositorio, [blockypixel/lonelog](https://github.com/blockypixel/lonelog),
 Requiere Obsidian 1.12.7 o posterior.
 
 > [!NOTE]
-> Este fork todavía no tiene ninguna release empaquetada, así que por ahora [compílalo desde el código fuente](#compilar-desde-el-código-fuente). Las reglas de etiquetas, la biblioteca compartida y las campañas son nuevas y aún no se han probado en una bóveda real: haz una copia de seguridad de la tuya o empieza con una de prueba.
+> Las reglas de etiquetas, la biblioteca compartida y las campañas son nuevas y aún no se han probado en una bóveda real: haz una copia de seguridad de la tuya o empieza con una de prueba.
+
+### BRAT (recomendado)
+
+[BRAT](https://github.com/TfTHacker/obsidian42-brat) instala y actualiza plugins a partir de releases de GitHub.
+
+1. En Obsidian, abre `Configuración -> Plugins comunitarios`, busca **BRAT** (Obsidian42 - BRAT), instálalo y actívalo.
+2. Abre la configuración de BRAT y pulsa **Add Beta Plugin**.
+3. Escribe `blockypixel/lonelog` (o `https://github.com/blockypixel/lonelog`), elige la última versión y pulsa **Add Plugin**.
+4. Activa **BlockyLoneLog** en `Configuración -> Plugins comunitarios`.
+
+BRAT busca actualizaciones al iniciar Obsidian, o ejecuta **BRAT: Check for updates to all beta plugins** desde la paleta de comandos.
+
+**¿Vienes del plugin Lonelog original?** BlockyLoneLog vive en su propia carpeta, `.obsidian/plugins/blocky-lonelog/`, con su propia configuración. La primera vez que carga, copia tu configuración de Lonelog si la encuentra; la carpeta del plugin original no se modifica. Desactiva el **Lonelog** original antes de activar este. Tus notas no necesitan cambios. Los atajos de teclado van ligados al ID del plugin, así que vuelve a asignarlos, y vuelve a abrir los paneles laterales.
+
+### Instalación manual
+
+Descarga `main.js`, `manifest.json` y `styles.css` de la [última release](https://github.com/blockypixel/lonelog/releases/latest), ponlos en `.obsidian/plugins/blocky-lonelog/` en tu bóveda, recarga Obsidian y activa **BlockyLoneLog**.
 
 ### Compilar desde el código fuente
 
@@ -44,22 +75,13 @@ npm ci
 npm run build
 ```
 
-1. Crea la carpeta `.obsidian/plugins/lonelog/` en tu bóveda.
+1. Crea la carpeta `.obsidian/plugins/blocky-lonelog/` en tu bóveda.
 2. Copia en ella `main.js`, `manifest.json` y `styles.css`.
-3. Recarga Obsidian y activa **Lonelog** en `Configuración -> Plugins comunitarios`.
-
-### BRAT
-
-BRAT instala a partir de una release empaquetada, así que esto funcionará cuando la [página de releases](https://github.com/blockypixel/lonelog/releases) tenga una con `main.js` adjunto.
-
-1. Instala el plugin BRAT.
-2. En la configuración de BRAT, pulsa `Add Beta Plugin`.
-3. Ingresa `https://github.com/blockypixel/lonelog`.
-4. Activa Lonelog en `Configuración -> Plugins comunitarios`.
+3. Recarga Obsidian y activa **BlockyLoneLog** en `Configuración -> Plugins comunitarios`.
 
 ### Plugins comunitarios
 
-El **Lonelog** que aparece en el explorador de plugins de Obsidian es el plugin original, no este fork. Ambos usan el ID de plugin `lonelog`, así que una bóveda solo puede tener uno de los dos, y actualizar desde el explorador puede reemplazar este fork por el original.
+BlockyLoneLog no está en el explorador de plugins de Obsidian. El **Lonelog** que aparece ahí es el plugin original, que tiene otro ID (`lonelog`), así que instalarlo o actualizarlo no afecta a este fork.
 
 ## Primeros pasos
 
@@ -302,10 +324,10 @@ La biblioteca y las campañas están desactivadas hasta que indiques carpetas pa
 
 ## API pública
 
-Otros plugins de Obsidian pueden usar Lonelog a través de la instancia del plugin:
+Otros plugins de Obsidian pueden usar BlockyLoneLog a través de la instancia del plugin:
 
 ```js
-const api = app.plugins.plugins["lonelog"]?.api;
+const api = app.plugins.plugins["blocky-lonelog"]?.api;
 if (!api || api.apiVersion !== "1") return;
 
 const parsed = api.parse.content("[N:Jonah|friendly]");
@@ -323,6 +345,12 @@ La API lee exactamente el texto o archivo que le das: la biblioteca compartida y
 
 ## Desarrollo
 
+### Releases
+
+`.github/workflows/release.yml` compila el plugin y publica una release de GitHub con `main.js`, `manifest.json` y `styles.css` adjuntos como archivos separados, que es lo que descarga BRAT. Se ejecuta al subir una etiqueta de versión (`1.8.0`, sin prefijo `v`, y debe coincidir con `manifest.json`), o cuando un push a `master` cambia `manifest.json` a una versión que aún no tiene release. `npm run release -- patch` (o `minor`, `major`) actualiza todos los archivos de versión y pone fecha al changelog. Un push a la rama `dev` publica una pre-release.
+
+### Comandos
+
 Después de `npm ci`:
 
 | Comando | Qué hace |
@@ -332,7 +360,7 @@ Después de `npm ci`:
 | `npm test` | Ejecuta los tests |
 | `npm run lint` | Ejecuta ESLint |
 
-Para probar los cambios en vivo, clona el repositorio en la carpeta `.obsidian/plugins/lonelog/` de una bóveda de prueba y recarga Obsidian después de cada compilación.
+Para probar los cambios en vivo, clona el repositorio en la carpeta `.obsidian/plugins/blocky-lonelog/` de una bóveda de prueba y recarga Obsidian después de cada compilación.
 
 Los ejemplos de este README se comprueban en `tests/docs-examples.test.ts`, así que actualiza ambos a la vez, junto con [README.md](README.md). [CLAUDE.md](CLAUDE.md) contiene el mapa del código, las decisiones de diseño y las tareas pendientes (en inglés).
 
@@ -350,7 +378,8 @@ Si este proyecto te aporta valor en tus mesas de juego, puedes apoyar a Snifer, 
 
 ## Créditos
 
+- **Fork BlockyLoneLog**: [Blocky Pixel](https://github.com/blockypixel), con ayuda de IA (Claude)
 - **Autor original del plugin**: Chris Hardiman
-- **Desarrollo actual**: [Snifer](https://www.youtube.com/@BastiondelDinosaurio)
+- **Desarrollo de Lonelog para Obsidian**: [Snifer](https://www.youtube.com/@BastiondelDinosaurio)
 - **Sistema Lonelog**: [Roberto Bisceglie](https://zeruhur.itch.io/lonelog)
 - **Filosofía de diseño**: Inspirado por el Valley Standard y las prácticas modernas de Solo TTRPG

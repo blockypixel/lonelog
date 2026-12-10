@@ -10,7 +10,7 @@ import { getParserOptions, subscribeToSettingsChange } from "../settings";
 import type LonelogPlugin from "../main";
 import { jumpToLine } from "./jump-to-line";
 
-export const DUNGEON_VIEW_TYPE = "lonelog-dungeon-view";
+export const DUNGEON_VIEW_TYPE = "blocky-lonelog-dungeon-view";
 
 export class DungeonStatusView extends ItemView {
 	private elements: ParsedElements | null = null;

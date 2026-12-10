@@ -9,7 +9,7 @@ import { getParserOptions, subscribeToSettingsChange } from "../settings";
 import type LonelogPlugin from "../main";
 import { jumpToLine } from "./jump-to-line";
 
-export const PROGRESS_VIEW_TYPE = "lonelog-progress-view";
+export const PROGRESS_VIEW_TYPE = "blocky-lonelog-progress-view";
 
 export class ProgressTrackerView extends ItemView {
 	private progressElements: ParsedProgress[] = [];

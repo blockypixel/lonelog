@@ -508,12 +508,12 @@ export class LonelogSettingTab extends PluginSettingTab {
 			.addDropdown((dropdown) => {
 				dropdown
 					.addOption("", t("settings.none"))
-					.addOption("lonelog-dashboard", t("views.dashboard-title"))
-					.addOption("lonelog-progress-view", t("views.progress-title"))
-					.addOption("lonelog-thread-view", t("views.thread-title"))
-					.addOption("lonelog-scene-nav", t("views.scene-title"))
-					.addOption("lonelog-combat-view", t("views.combat-tracker-title"))
-					.addOption("lonelog-partylog-dashboard", t("views.partylog-dashboard-title"));
+					.addOption("blocky-lonelog-dashboard", t("views.dashboard-title"))
+					.addOption("blocky-lonelog-progress-view", t("views.progress-title"))
+					.addOption("blocky-lonelog-thread-view", t("views.thread-title"))
+					.addOption("blocky-lonelog-scene-nav", t("views.scene-title"))
+					.addOption("blocky-lonelog-combat-view", t("views.combat-tracker-title"))
+					.addOption("blocky-lonelog-partylog-dashboard", t("views.partylog-dashboard-title"));
 
 				dropdown
 					.setValue(this.plugin.settings.defaultRibbonView)
@@ -1362,4 +1362,9 @@ export class LonelogSettingTab extends PluginSettingTab {
 
 		return "#000000";
 	}
+}
+
+/** View types gained a "blocky-" prefix so they cannot clash with the original plugin's. */
+export function migrateViewType(viewType: string): string {
+	return viewType.startsWith("lonelog-") ? `blocky-${viewType}` : viewType;
 }

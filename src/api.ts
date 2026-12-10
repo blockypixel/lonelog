@@ -13,14 +13,14 @@ export const LONELOG_API_ERROR_CODES = {
 } as const;
 
 const VIEW_TYPES = {
-	dashboard: "lonelog-dashboard",
-	progress: "lonelog-progress-view",
-	threads: "lonelog-thread-view",
-	scenes: "lonelog-scene-nav",
-	combat: "lonelog-combat-view",
-	dungeon: "lonelog-dungeon-view",
-	resources: "lonelog-resource-view",
-	partylogDashboard: "lonelog-partylog-dashboard",
+	dashboard: "blocky-lonelog-dashboard",
+	progress: "blocky-lonelog-progress-view",
+	threads: "blocky-lonelog-thread-view",
+	scenes: "blocky-lonelog-scene-nav",
+	combat: "blocky-lonelog-combat-view",
+	dungeon: "blocky-lonelog-dungeon-view",
+	resources: "blocky-lonelog-resource-view",
+	partylogDashboard: "blocky-lonelog-partylog-dashboard",
 } as const;
 
 const FRONTMATTER_KEYS = ["ruleset", "start_date", "lonelog"] as const;
@@ -2475,8 +2475,8 @@ export function createLonelogApi(host: LonelogApiHost): {
 		info: {
 			get(): LonelogApiInfo {
 				return {
-					id: host.manifest?.id ?? "lonelog",
-					name: host.manifest?.name ?? "Lonelog",
+					id: host.manifest?.id ?? "blocky-lonelog",
+					name: host.manifest?.name ?? "BlockyLoneLog",
 					version: host.manifest?.version ?? "unknown",
 					minAppVersion: host.manifest?.minAppVersion ?? "unknown",
 					apiVersion: LONELOG_API_VERSION,

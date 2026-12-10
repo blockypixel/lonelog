@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-10
+
+### Changed
+
+- **Renamed to BlockyLoneLog**, an AI-assisted fork of Lonelog for Obsidian. The plugin ID is now `blocky-lonelog` (was `lonelog`), so it can be installed next to the original plugin and the two never replace each other. Notes need no changes.
+  - BRAT and manual installs go to a new folder, `.obsidian/plugins/blocky-lonelog/`, with its own settings. On its first run the plugin copies the original Lonelog plugin's settings if the vault has them, without changing that folder. Hotkeys must be set again, and side panels reopened.
+  - View types now start with `blocky-lonelog-` so they cannot clash with the original plugin's. A saved **Default view** setting is moved to the new name.
+  - If the original plugin is enabled too, whichever loads first renders `lonelog` and `partylog` code blocks; the other now skips them instead of failing to load.
+  - Public API: get the instance from `app.plugins.plugins["blocky-lonelog"]`.
+
 ### Fix
 
 - **Combat tracker**: a foe, PC or ally written as a multi-line stat block (`[F:Wolf` then `| HP 7` lines, closed by `]`) is now read inside a `[COMBAT]` block. Before, the tracker skipped it, so a later one-line change such as `range:far` showed up as the foe's only tag.
