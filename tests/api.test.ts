@@ -811,6 +811,13 @@ describe("Lonelog public API", () => {
 		});
 		expect(goalUpsert.content).toContain("[Goal:Escort the Prince|Completed]");
 
+		const spaced = api.partylog.mutate.upsertGoalInContent("```partylog\n@ Sneak\n\n@ Run\n\n[Goal:Escape|Active]\n```", {
+			type: "goal",
+			name: "Escape",
+			state: "Completed",
+		});
+		expect(spaced.content).toBe("```partylog\n@ Sneak\n\n@ Run\n\n[Goal:Escape|Completed]\n```");
+
 		const factionUpsert = api.partylog.mutate.upsertFactionInContent("```partylog\n[Faction:City Watch|tier:2|standing:neutral]\n```", {
 			type: "faction",
 			name: "City Watch",

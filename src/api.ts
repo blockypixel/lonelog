@@ -1372,7 +1372,7 @@ function upsertRawPartylogLineInBlockContent(
 		}
 	}
 	if (!replaced) lines.push(line);
-	const updatedBlock = `\`\`\`partylog\n${lines.filter(Boolean).join("\n")}\n\`\`\``;
+	const updatedBlock = `\`\`\`partylog\n${lines.join("\n")}\n\`\`\``;
 	return {
 		content: `${content.slice(0, block.index)}${updatedBlock}${content.slice(block.index + blockText.length)}`,
 		value: line,
