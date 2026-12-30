@@ -50,6 +50,10 @@ jobs:
         if: steps.version.outputs.skip != 'true'
         run: npm run lint
 
+      - name: Test
+        if: steps.version.outputs.skip != 'true'
+        run: npm test
+
       - name: Build
         if: steps.version.outputs.skip != 'true'
         run: npm run build

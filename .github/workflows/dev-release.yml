@@ -145,6 +145,12 @@ jobs:
         with:
           node-version: 20
 
+      # Before anything is tagged. Not in the lint job, whose failures open a lint issue.
+      - name: Test
+        run: |
+          npm install --legacy-peer-deps
+          npm test
+
       - name: Configure git
         run: |
           git config user.name "github-actions[bot]"
