@@ -328,7 +328,11 @@ export class LibraryIndex<F extends LibraryFile = LibraryFile> implements Librar
 		this.collisions = collisions;
 
 		// Only announce real changes: editing a library note fires many saves.
-		const signature = JSON.stringify([Array.from(tables), Array.from(elements)]);
+		// JSON drops the contents of a Map (a purse's currencies), so write them out.
+		const signature = JSON.stringify(
+			[Array.from(tables), Array.from(elements)],
+			(_key, value: unknown) => (value instanceof Map ? Array.from(value) : value)
+		);
 		if (signature !== this.signature) {
 			this.signature = signature;
 			this.revision++;

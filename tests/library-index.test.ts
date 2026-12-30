@@ -233,6 +233,23 @@ describe("withLibraryTables", () => {
 	});
 });
 
+describe("library purses", () => {
+	it("announces a change that only touches the amounts", async () => {
+		const vault = new FakeVault();
+		vault.set("Library/party.md", "[Wealth:Jonah|Gold 10]");
+		const onChange = jest.fn();
+		const index = new LibraryIndex(vault, "Library", onChange);
+		await index.rebuild();
+		const before = index.version;
+
+		vault.set("Library/party.md", "[Wealth:Jonah|Gold 99]");
+		await index.rebuild();
+
+		expect(index.version).toBeGreaterThan(before);
+		expect(onChange).toHaveBeenCalledTimes(2);
+	});
+});
+
 describe("rolling a library table from another note", () => {
 	it("resolves tbl: against the library", async () => {
 		const vault = new FakeVault();
