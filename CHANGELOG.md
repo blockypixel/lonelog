@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-30
+
 ### Fix
 
 - **Progress panel**: the + and − buttons change the tracker you pressed. Before, they changed the first tracker of that type on the line, and did nothing for `[Clock:...]`, `[Clock:Name+1]` or `2/6->3/6`. A tracker carried over from the library or an earlier session is changed by adding `+1` or `-1` to its mention.

@@ -1,6 +1,6 @@
 {
 	"name": "blocky-lonelog",
-	"version": "1.8.0",
+	"version": "1.8.1",
 	"author": "Blocky Pixel",
 	"description": "Lonelog and Partylog notation for solo and group TTRPG journals, with shared libraries, campaigns and tag rules. An AI-assisted fork of the Lonelog plugin.",
 	"main": "main.js",
