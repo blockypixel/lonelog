@@ -19,6 +19,7 @@ Obsidian plugin for the Lonelog solo-TTRPG notation. Spec: `github.com/lonelog/l
 - `src/utils/partylog-parser.ts`: `PartylogParser` (group play), separate from the Lonelog parser.
 - `src/utils/lonelog-tokenizer.ts`: `tokenizeLine(s)` feeds `editor-highlighter.ts` (CodeMirror) and `reading-highlighter.ts`.
 - Dice and tables: `dice-roller.ts`, `advanced-dice-roller.ts`, `card-roller.ts`, `roll-manager.ts`, `table-resolver.ts`.
+- Note edits from buttons: `progress-edit.ts` (Progress panel), `line-edits.ts` (reading-mode dice and cards). Pure text in, text out; call them inside `vault.process`.
 - `src/utils/tag-rules.ts`: the tag accumulation engine (`applyTagChanges`). Pure, no imports.
 - `src/library/registry.ts`: `LibrarySource` interface, the active-library slot and the campaign resolver. `library-index.ts`: shared library. `src/campaign/`: campaigns (`campaign-index.ts`, `campaign-overview.ts`).
 - `src/ui/*-view.ts`: each view parses the active note with `getParserOptions(settings, file.path)`. `src/utils/autocomplete.ts`, `src/api.ts` (public API v1), `src/settings.ts`, `src/i18n/{en,es,fr}.ts`.

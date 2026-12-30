@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Fix
+
+- **Progress panel**: the + and − buttons change the tracker you pressed. Before, they changed the first tracker of that type on the line, and did nothing for `[Clock:...]`, `[Clock:Name+1]` or `2/6->3/6`. A tracker carried over from the library or an earlier session is changed by adding `+1` or `-1` to its mention.
+- **Dice**:
+  - One expression can ask for at most 1000 dice, and the editor no longer rolls dice to decide whether to show the die icon, so a typo such as `9999999999d6` cannot hang Obsidian.
+  - Rolling `? Raining? (d6=6)` keeps the closing bracket, `2d6>=7` keeps its target, and a `=> consequence` on the same line stays.
+  - `d20>10` and `d20<10` are comparisons with the dice notation add-on off too, instead of adding 10 to the roll.
+  - Only the dice count: numbers in the words around them are not added, and lines with no dice (`HP: 12`) get no die icon.
+- **Reading mode**: with global notation on, a die or card button changes its own line, not the paragraph's first. If the line cannot be found in the note, nothing is changed.
+- **Public API**: Partylog upserts keep the blank lines in a `partylog` block.
+- **Shared library**: changing the amounts in a library purse refreshes open views.
+
 ## [1.8.0] - 2026-12-10
 
 ### Changed
