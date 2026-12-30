@@ -8,14 +8,15 @@ import { App, MarkdownPostProcessorContext, TFile } from "obsidian";
 import { tokenizeLines, getTokenClass, Token } from "./lonelog-tokenizer";
 import { DiceRoller } from "./dice-roller";
 import { CardRoller } from "./card-roller";
-import { TableResolver } from "./table-resolver";
-import { withLibraryTables } from "../library/library-index";
-import { RollManager } from "./roll-manager";
+import { drawAtLine, findRenderedLine, rollAtLine } from "./line-edits";
 import { LonelogSettings, getParserOptions } from "../settings";
 
 function asString(value: unknown): string {
 	return typeof value === "string" ? value : typeof value === "number" || typeof value === "boolean" ? String(value) : "";
 }
+
+/** Finds a rendered line in the note's current text; -1 when it is not there. */
+type LineLocator = (content: string, section: { lineStart: number; lineEnd: number }) => number;
 
 /**
  * Renders a single line of Lonelog notation into a target element.
@@ -28,10 +29,23 @@ function renderLine(
 	tokens: Token[],
 	container: HTMLElement,
 	ctx: MarkdownPostProcessorContext,
-	lineIndexInBlock: number, // 0 if not in a code block
+	locate: LineLocator,
 	blockEl: HTMLElement // The element that defines the context for line number mapping
 ): void {
 	const lineEl = container.createDiv({ cls: "ll-line" });
+
+	/** Apply an edit to this line in the note, or do nothing if the line is not there any more. */
+	const edit = async (
+		change: (content: string, lineNum: number, settings: LonelogSettings) => string
+	): Promise<void> => {
+		const section = ctx.getSectionInfo(blockEl);
+		const file = app.vault.getAbstractFileByPath(ctx.sourcePath);
+		if (!section || !(file instanceof TFile)) return;
+		await app.vault.process(file, (content) => {
+			const lineNum = locate(content, section);
+			return lineNum === -1 ? content : change(content, lineNum, settings);
+		});
+	};
 
 	// Render each token as a span (or text node if plain text)
 	for (const token of tokens) {
@@ -58,7 +72,8 @@ function renderLine(
 			isIndented)
 	) {
 		const notation = DiceRoller.extractNotation(rawLine);
-		if (notation) {
+		// A gen: header rolls the lines below it, so it needs no dice of its own.
+		if (notation && (trimmedLine.startsWith("gen:") || DiceRoller.canRoll(notation))) {
 			const btn = lineEl.createSpan({
 				cls: "lonelog-dice-widget",
 				text: "🎲",
@@ -66,57 +81,7 @@ function renderLine(
 			});
 
 			const doRoll = async (): Promise<void> => {
-				const section = ctx.getSectionInfo(blockEl);
-				if (!section) return;
-
-				const file = app.vault.getAbstractFileByPath(ctx.sourcePath);
-				if (!(file instanceof TFile)) return;
-
-				// absoluteLineNum: section start + offset + current line within the block
-				const absoluteLineNum = section.lineStart + lineIndexInBlock;
-
-					const content = asString(await app.vault.read(file));
-				const docLines = content.split("\n");
-				const rawLineAtRoll = docLines[absoluteLineNum];
-				if (rawLineAtRoll === undefined) return;
-
-				const tables = withLibraryTables(TableResolver.parseTables(content));
-					const isGenHeader = asString(rawLineAtRoll).trimStart().toLowerCase().startsWith("gen:");
-				
-				const lineChanges = new Map<number, string>();
-
-				if (isGenHeader) {
-					let currentIdx = absoluteLineNum + 1;
-					while (currentIdx < docLines.length) {
-						const nextLineText = docLines[currentIdx];
-						if (nextLineText === undefined) {
-							currentIdx++;
-							continue;
-						}
-						if (nextLineText.startsWith(" ") || nextLineText.startsWith("\t")) {
-							const newLine = RollManager.processLine(nextLineText, settings, tables);
-							if (newLine !== nextLineText) lineChanges.set(currentIdx, newLine);
-						} else if (nextLineText.trim() === "") {
-							// skip
-						} else {
-							break;
-						}
-						currentIdx++;
-					}
-				} else {
-					const newLine = RollManager.processLine(rawLineAtRoll, settings, tables);
-					if (newLine !== rawLineAtRoll) lineChanges.set(absoluteLineNum, newLine);
-				}
-
-				if (lineChanges.size === 0) return;
-
-				await app.vault.process(file, (data) => {
-					const lines = data.split("\n");
-					lineChanges.forEach((newText, idx) => {
-						if (idx < lines.length) lines[idx] = newText;
-					});
-					return lines.join("\n");
-				});
+				await edit(rollAtLine);
 			};
 
 			btn.addEventListener("click", (e) => {
@@ -145,28 +110,7 @@ function renderLine(
 			});
 
 			const doDraw = async (): Promise<void> => {
-				const section = ctx.getSectionInfo(blockEl);
-				if (!section) return;
-
-				const file = app.vault.getAbstractFileByPath(ctx.sourcePath);
-				if (!(file instanceof TFile)) return;
-
-				const absoluteLineNum = section.lineStart + lineIndexInBlock;
-
-				const content = await app.vault.read(file);
-				const docLines = content.split("\n");
-				const rawLineAtRoll = docLines[absoluteLineNum];
-				if (rawLineAtRoll === undefined) return;
-
-				const newLineText = CardRoller.processLine(rawLineAtRoll, settings.inlineCardDescriptions);
-				
-				if (newLineText && newLineText !== rawLineAtRoll) {
-					await app.vault.process(file, (data) => {
-						const lines = data.split("\n");
-						if (absoluteLineNum < lines.length) lines[absoluteLineNum] = newLineText;
-						return lines.join("\n");
-					});
-				}
+				await edit(drawAtLine);
 			};
 
 			btn.addEventListener("click", (e) => {
@@ -203,7 +147,11 @@ export const lonelogBlockProcessor = (app: App, settings: LonelogSettings) => (
 
 	lines.forEach((rawLine, index) => {
 		// In a code block, line 0 is the fence, so first content line is offset 1
-		renderLine(app, settings, rawLine, tokenLines[index] || [], pre, ctx, index + 1, el);
+		const locate: LineLocator = (content, section) => {
+			const lineNum = section.lineStart + index + 1;
+			return content.split("\n")[lineNum]?.trimEnd() === rawLine.trimEnd() ? lineNum : -1;
+		};
+		renderLine(app, settings, rawLine, tokenLines[index] || [], pre, ctx, locate, el);
 	});
 };
 
@@ -218,13 +166,19 @@ export const lonelogGlobalProcessor = (app: App, settings: LonelogSettings) => (
 	// Skip if inside a code block (already handled by specialized processor or ignored)
 	if (el.tagName === "PRE" || el.closest("pre")) return;
 
+	// How many times each line has been rendered in this section, to tell repeated lines apart.
+	const seen = new Map<string, number>();
+
 	// Target elements that typically contain single-line notation
 	const targets = el.querySelectorAll("p, li, blockquote");
 	if (targets.length === 0 && (el.tagName === "P" || el.tagName === "LI" || el.tagName === "BLOCKQUOTE")) {
 		// el itself might be a target depending on how Obsidian calls the processor
-		processTarget(el, app, settings, ctx);
+		processTarget(el, app, settings, ctx, el, seen);
 	} else {
-		targets.forEach(target => processTarget(target as HTMLElement, app, settings, ctx));
+		targets.forEach(target => {
+			// Rendering an outer element replaces the ones nested in it.
+			if (el.contains(target)) processTarget(target as HTMLElement, app, settings, ctx, el, seen);
+		});
 	}
 };
 
@@ -232,7 +186,9 @@ function processTarget(
 	target: HTMLElement,
 	app: App,
 	settings: LonelogSettings,
-	ctx: MarkdownPostProcessorContext
+	ctx: MarkdownPostProcessorContext,
+	sectionEl: HTMLElement,
+	seen: Map<string, number>
 ): void {
 	// Only process if the text content starts with a Lonelog symbol or contains inline tags
 	const text = typeof target.innerText === "string" ? target.innerText : target.textContent ?? "";
@@ -251,9 +207,11 @@ function processTarget(
 	target.addClass("ll-global-container");
 	
 	rawLines.forEach((line, idx) => {
-		// For global elements, we don't have a simple "index in block".
-		// We'll pass 0 and rely on sectionInfo for the start.
-		// Note: SectionInfo for a paragraph returns the line index of the paragraph.
-		renderLine(app, settings, line, tokenLines[idx] || [], target, ctx, 0, target);
+		const key = line.trim();
+		const occurrence = seen.get(key) ?? 0;
+		seen.set(key, occurrence + 1);
+		const locate: LineLocator = (content, section) =>
+			findRenderedLine(content, section.lineStart, section.lineEnd, line, occurrence);
+		renderLine(app, settings, line, tokenLines[idx] || [], target, ctx, locate, sectionEl);
 	});
 }
