@@ -33,18 +33,100 @@ export interface DiceFormatOptions {
 	roller?: (notation: string) => RollResult | null;
 }
 
+/** More dice than this in one expression is a typo; rolling them could hang the app. */
+export const MAX_DICE = 1000;
+
+const DIE = "\\d*d(?:\\d+|f(?=$|[^a-z]|[kd]))!?(?:[kd][hl]?\\d*(?![a-z]))?";
+const EXPRESSION_RE = new RegExp(
+	// Not inside a word or a longer number.
+	"(?:^|[^\\p{L}\\d])" +
+		// Terms joined by + or -, or dice written side by side, with at least one die.
+		`([+-]?\\s*(?:\\d+\\s*[+-]\\s*)*${DIE}(?:\\s*[+-]\\s*(?:${DIE}|\\d+)|\\s+${DIE})*)` +
+		"(?:\\s*(vs|>=|<=|≥|≤|>|<|=)\\s*(\\d+))?",
+	"iu"
+);
+
+export interface DiceExpression {
+	/** Dice and modifiers only, lower case, without spaces. */
+	expression: string;
+	comparison?: { operator: string; target: number };
+}
+
+/** Where a result starts in a segment: the first "=" that is not part of ">=" or "<=". */
+function resultIndex(segment: string): number {
+	const match = /(?:^|[^<>])=/.exec(segment);
+	return match ? match.index + match[0].length - 1 : -1;
+}
+
+/** The closing bracket (and anything after it) in "(d6=6)", which is not part of the result. */
+function textAfterResult(tail: string): string {
+	let depth = 0;
+	for (let index = 0; index < tail.length; index++) {
+		if (tail[index] === "(") depth++;
+		else if (tail[index] === ")" && --depth < 0) return tail.slice(index).trimEnd();
+	}
+	return "";
+}
+
 export class DiceRoller {
+	/**
+	 * Find the dice expression in a piece of text, leaving out the words and
+	 * numbers around it. Null when there is none, or it asks for too many dice.
+	 */
+	static parseExpression(notation: string): DiceExpression | null {
+		// Context tags [...] can hold numbers that are not modifiers.
+		const match = EXPRESSION_RE.exec(notation.replace(/\[.*?\]/g, ""));
+		if (!match || !match[1]) return null;
+
+		// Dice side by side add up, so "2d6 1d8" keeps a separator.
+		const expression = match[1]
+			.trim()
+			// After a word, a dash is punctuation ("Stealth - d20"), not a minus.
+			.replace(match.index > 0 ? /^[+-]\s*/ : /^$/, "")
+			.replace(/\s*([+-])\s*/g, "$1")
+			.replace(/\s+/g, "+")
+			.toLowerCase();
+		let dice = 0;
+		for (const die of expression.matchAll(/(\d*)d(?:\d+|f)/g)) dice += die[1] ? parseInt(die[1]) : 1;
+		if (dice > MAX_DICE) return null;
+
+		return {
+			expression,
+			...(match[2] && match[3]
+				? { comparison: { operator: match[2].toLowerCase(), target: parseInt(match[3]) } }
+				: {}),
+		};
+	}
+
+	/** True when `roll` would give a result. Rolls nothing, so it is safe to call while typing. */
+	static canRoll(notation: string): boolean {
+		return DiceRoller.parseExpression(notation) !== null;
+	}
+
+	/** Compare a total with a target number, as in "2d6>=7" or "d20 vs 15". */
+	static compare(
+		total: number,
+		comparison: DiceExpression["comparison"]
+	): RollResult["comparison"] {
+		if (!comparison) return undefined;
+		const { operator, target } = comparison;
+		const success =
+			operator === ">" ? total > target
+				: operator === "<" ? total < target
+					: operator === "=" ? total === target
+						: operator === "<=" || operator === "≤" ? total <= target
+							: total >= target;
+		return { operator, target, success };
+	}
+
 	/**
 	 * Parse and roll a dice notation string
 	 * Example: "2d6 + 4", "1d10 - 1", "d20"
 	 */
 	static roll(notation: string): RollResult | null {
-		// Clean notation: remove spaces (but keep track of original for flags)
 		const original = notation.trim();
-		const clean = original.replace(/\s+/g, "").toLowerCase();
-
-		// Remove context tags [...] before parsing dice to prevent them from interfering
-		const cleanWithoutContext = clean.replace(/\[.*?\]/g, "");
+		const parsed = DiceRoller.parseExpression(original);
+		if (!parsed) return null;
 
 		// Use a unified regex to find dice pools (e.g., 2d6, 4df) or static modifiers (e.g., +5, -2)
 		const tokenRegex = /([+-]?)(?:(\d*)d(\d+|f)|(\d+))/gi;
@@ -54,14 +136,8 @@ export class DiceRoller {
 		let totalModifier = 0;
 		let match: RegExpExecArray | null;
 		let firstSides: number | "f" = 6;
-		let foundAny = false;
 
-		// We need to stop parsing dice/mods when we hit a comparison operator
-		const compMatch = /(.+?)(vs|>=|<=|≥|≤)(\d+)/.exec(cleanWithoutContext);
-		const expressionPart = (compMatch && compMatch[1]) ? compMatch[1] : cleanWithoutContext;
-
-		while ((match = tokenRegex.exec(expressionPart)) !== null) {
-			foundAny = true;
+		while ((match = tokenRegex.exec(parsed.expression)) !== null) {
 			const sign = match[1] === "-" ? -1 : 1;
 
 			if (match[3]) {
@@ -89,23 +165,7 @@ export class DiceRoller {
 			}
 		}
 
-		if (!foundAny && !compMatch) return null;
-
-		// Handle comparison
-		let comparison;
-		if (compMatch && compMatch[2] && compMatch[3]) {
-			const op = compMatch[2];
-			const target = parseInt(compMatch[3]);
-			let success = false;
-
-			if (op === ">=" || op === "≥" || op === "vs") {
-				success = total >= target;
-			} else if (op === "<=" || op === "≤") {
-				success = total <= target;
-			}
-
-			comparison = { operator: op, target, success };
-		}
+		const comparison = DiceRoller.compare(total, parsed.comparison);
 
 		// Handle forced S/F flag at the end
 		let forceFlag: "S" | "F" | undefined;
@@ -155,7 +215,7 @@ export class DiceRoller {
 		// Clean up: strip existing results (=...) to get pure notation(s)
 		const segments = basePart.split(/,\s+(?=\d*d(?:\d+|f))/i);
 		const notations = segments.map(seg => {
-			const eqIndex = seg.indexOf("=");
+			const eqIndex = resultIndex(seg);
 			return eqIndex !== -1 ? seg.substring(0, eqIndex).trim() : seg.trim();
 		});
 
@@ -195,8 +255,8 @@ export class DiceRoller {
 			if (labelMatch) prefix = labelMatch[0];
 		}
 
-		// Strip any existing outcome (everything after ->)
-		const arrowIndex = line.indexOf("->");
+		// Strip any existing outcome (everything after -> or =>)
+		const arrowIndex = line.search(/->|=>/);
 		const lineToProcess = arrowIndex !== -1 ? line.substring(0, arrowIndex) : line;
 		const contentAfterPrefix = lineToProcess.substring(prefix.length);
 
@@ -206,8 +266,9 @@ export class DiceRoller {
 		// 3. Process each segment
 		const formattedSegments = segments.map((seg, idx) => {
 			// Extract pure notation from this segment
-			const eqIndex = seg.indexOf("=");
+			const eqIndex = resultIndex(seg);
 			const notation = eqIndex !== -1 ? seg.substring(0, eqIndex).trim() : seg.trim();
+			const after = eqIndex !== -1 ? textAfterResult(seg.substring(eqIndex + 1)) : "";
 
 			// If we only have one segment and a result was provided, use it directly
 			// to avoid re-rolling (preserves the exact rolls and supports advanced rollers)
@@ -280,7 +341,7 @@ export class DiceRoller {
 				}
 			}
 
-			return `${notation}=${resultSuffix}`;
+			return `${notation}=${resultSuffix}${after}`;
 		});
 
 		let finalLine = `${prefix}${formattedSegments.join(", ")}`;

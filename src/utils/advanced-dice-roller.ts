@@ -7,15 +7,8 @@ export class AdvancedDiceRoller {
 	 */
 	static roll(notation: string): RollResult | null {
 		const original = notation.trim();
-		const clean = original.replace(/\s+/g, "").toLowerCase();
-
-		// Remove context tags [...] before parsing dice to prevent them from interfering
-		const cleanWithoutContext = clean.replace(/\[.*?\]/g, "");
-
-		// Basic fallback if no advanced features detected
-		if (!cleanWithoutContext.match(/[k!d]|cs|cf|min|max|>=|<=|>|</i)) {
-			return DiceRoller.roll(notation);
-		}
+		const parsed = DiceRoller.parseExpression(original);
+		if (!parsed) return null;
 
 		// Simplified advanced parsing logic
 		// Regex to capture: NdS + Modifiers
@@ -23,17 +16,12 @@ export class AdvancedDiceRoller {
 
 		let match: RegExpExecArray | null;
 		let firstSides: number | "f" = 6;
-		let foundAny = false;
 
 		const originalRolls: number[] = [];
 		let total = 0;
 		let totalModifier = 0;
 
-		const compMatch = /(.+?)(vs|>=|<=|≥|≤|>|<|=|!=)(\d+)/.exec(cleanWithoutContext);
-		const expressionPart = compMatch && compMatch[1] ? compMatch[1] : cleanWithoutContext;
-
-		while ((match = tokenRegex.exec(expressionPart)) !== null) {
-			foundAny = true;
+		while ((match = tokenRegex.exec(parsed.expression)) !== null) {
 			const sign = match[1] === "-" ? -1 : 1;
 
 			if (match[3]) {
@@ -101,28 +89,7 @@ export class AdvancedDiceRoller {
 			}
 		}
 
-		if (!foundAny && !compMatch) return null;
-
-		let comparison;
-		if (compMatch && compMatch[2] && compMatch[3]) {
-			const op = compMatch[2];
-			const target = parseInt(compMatch[3]);
-			let success = false;
-
-			if (op === ">=" || op === "≥" || op === "vs") {
-				success = total >= target;
-			} else if (op === "<=" || op === "≤") {
-				success = total <= target;
-			} else if (op === ">") {
-				success = total > target;
-			} else if (op === "<") {
-				success = total < target;
-			} else if (op === "=") {
-				success = total === target;
-			}
-
-			comparison = { operator: op, target, success };
-		}
+		const comparison = DiceRoller.compare(total, parsed.comparison);
 
 		let forceFlag: "S" | "F" | undefined;
 		if (original.endsWith(" S")) forceFlag = "S";
