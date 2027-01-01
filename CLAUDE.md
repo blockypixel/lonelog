@@ -23,7 +23,8 @@ Obsidian plugin for the Lonelog solo-TTRPG notation. Spec: `github.com/lonelog/l
 - `src/utils/local-date.ts`: `localDateString()` for "today" (never `toISOString`, which is UTC).
 - `src/utils/tag-rules.ts`: the tag accumulation engine (`applyTagChanges`). Pure, no imports.
 - `src/library/registry.ts`: `LibrarySource` interface, the active-library slot and the campaign resolver. `library-index.ts`: shared library. `src/campaign/`: campaigns (`campaign-index.ts`, `campaign-overview.ts`).
-- `src/ui/*-view.ts`: each view parses the active note with `getParserOptions(settings, file.path)`. `src/utils/autocomplete.ts`, `src/api.ts` (public API v1), `src/settings.ts`, `src/i18n/{en,es,fr}.ts`.
+- `src/ui/*-view.ts`: each view parses the active note with `getParserOptions(settings, file.path)`. `src/utils/autocomplete.ts`, `src/settings.ts`, `src/i18n/{en,es,fr}.ts`.
+- Public API v1: `src/api.ts` puts it together and re-exports its types; import from there. `src/api/`: one file per module (`dungeon`, `resources`, `combat`, `progress`, `partylog`, `json`, `info`), `types.ts` (the contract), `files.ts` (note reads, and `mutateMarkdownFile`, the only way the API changes a note).
 - Tests live in `tests/`. Anything importing settings, autocomplete or views needs the virtual `obsidian` mock (copy the header of `tests/library-index.test.ts`). Index tests use a small `FakeVault`.
 
 ## Design decisions (do not undo without asking)
@@ -71,6 +72,6 @@ Tags and GitHub releases are created by the workflows, not by Claude (GitHub ref
 
 Read only the files you need, by name. Do not re-read a file you just wrote. Combine checks into one command and print only the result. Start a fresh session per task and reread this file, not the history.
 
-- Big files: `api.ts` (~2600 lines), `parser.ts` (~2000), `settings.ts` (~1400), `partylog-parser.ts` (~1100). `grep -n` for the symbol, then read only that line range.
+- Big files: `parser.ts` (~2000), `settings.ts` (~1400), `partylog-parser.ts` (~1100). `grep -n` for the symbol, then read only that line range.
 - Never read unless the task is about them: `package-lock.json`, `styles.css` (grep for the class), `CHANGELOG.md`, the `-es` docs, `src/i18n/es.ts` and `fr.ts` (add keys by mirroring `en.ts`).
 - Run one jest file while iterating; run the full suite once at the end.
