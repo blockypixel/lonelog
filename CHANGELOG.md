@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fix
+
+- **Dates**: "today" in `last_update`, `start_date` and the campaign, session and scene templates is your local date. It was the UTC date, a day behind each morning in Australia.
+
+### Performance
+
+- **Parser**: finding the line of a tag no longer rescans the note from the top, so long notes parse faster.
+
 ## [1.8.1] - 2026-12-30
 
 ### Fix

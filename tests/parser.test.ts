@@ -553,4 +553,15 @@ describe('NotationParser', () => {
 			{ number: 'S3', context: 'Entrada a las ruinas', line: 9, date: undefined },
 		]);
 	});
+
+	it('gives each tag its own line, also when switching between texts', () => {
+		const first = '[N:Ana|calm]\n\n[N:Bo|tired] [N:Cy|lost]\r\n[N:Di|awake]';
+		const second = '\n[N:Ana|calm]';
+		const lines = (text: string) =>
+			Array.from(NotationParser.parse(text).npcs.values()).map(npc => [npc.name, npc.firstMention]);
+
+		expect(lines(first)).toEqual([['Ana', 0], ['Bo', 2], ['Cy', 2], ['Di', 3]]);
+		expect(lines(second)).toEqual([['Ana', 1]]);
+		expect(lines(first)).toEqual([['Ana', 0], ['Bo', 2], ['Cy', 2], ['Di', 3]]);
+	});
 });

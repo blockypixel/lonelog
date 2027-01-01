@@ -495,6 +495,7 @@ export class NotationParser {
 	 */
 	static clearCache(): void {
 		this.cache = null;
+		this.lineBreaks = null;
 	}
 
 	/**
@@ -1948,12 +1949,33 @@ export class NotationParser {
 		return applyTagChanges(existingTags, incomingTags);
 	}
 
+	/** Where each line break is in the last text looked up, so a lookup need not rescan it. */
+	private static lineBreaks: { content: string; offsets: number[] } | null = null;
+
+	private static getLineBreaks(content: string): number[] {
+		if (this.lineBreaks?.content === content) return this.lineBreaks.offsets;
+		const offsets: number[] = [];
+		for (let at = content.indexOf("\n"); at !== -1; at = content.indexOf("\n", at + 1)) {
+			offsets.push(at);
+		}
+		this.lineBreaks = { content, offsets };
+		return offsets;
+	}
+
 	/**
-	 * Get line number from character index
+	 * Get the 0-based line number of a character index: the count of line breaks
+	 * before it, found by binary search.
 	 */
 	private static getLineNumber(content: string, index: number): number {
-		const upToIndex = content.substring(0, index);
-		return upToIndex.split("\n").length - 1;
+		const offsets = this.getLineBreaks(content);
+		let low = 0;
+		let high = offsets.length;
+		while (low < high) {
+			const middle = (low + high) >> 1;
+			if ((offsets[middle] ?? Infinity) < index) low = middle + 1;
+			else high = middle;
+		}
+		return low;
 	}
 
 	/**
