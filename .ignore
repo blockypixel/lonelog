@@ -1,0 +1,6 @@
+# Files that searches (ripgrep and the tools built on it) skip. Git still tracks them.
+package-lock.json
+CHANGELOG.md
+*-es.md
+assets/
+main.js
