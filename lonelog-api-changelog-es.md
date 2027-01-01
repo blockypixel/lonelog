@@ -20,6 +20,7 @@ Este archivo registra la API pública de Lonelog de forma independiente al chang
   - Inventario: se aplican las cantidades con `×` (`×-1`, `×+2`, `×3>1`) y la cantidad es opcional (`[Inv:Short Sword|rusty>repaired]`). Una cantidad escrita con `×` conserva su `×` en `quantity`.
 - `wealth` es ahora el total combinado entre propietarios. Con un solo propietario, o con la forma antigua sin propietario, no cambia. Antes, el importe del último propietario sobrescribía los demás.
 - `resources.mutate.upsertWealthInContent` / `upsertWealthInFile` reescriben solo la bolsa que se les indica (el `owner` dado, o el propietario de la última etiqueta de riqueza). Antes se reescribía la última etiqueta de riqueza sin su propietario y con todas las monedas del contenido.
+- Cada mutador `...InFile` / `...ToFile` cambia ahora la nota en un solo paso (`vault.process`). Dos llamadas simultáneas surten efecto, y se conserva el texto escrito mientras una llamada espera. Antes, la última escritura podía perder el otro cambio.
 
 ## v1.6.1
 

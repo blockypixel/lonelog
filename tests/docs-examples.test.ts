@@ -189,7 +189,7 @@ describe("API docs: what the API reads", () => {
 
 	it("applies the tag rules within the text, but never the library", async () => {
 		const api = createLonelogApi({
-			app: { vault: { read: jest.fn(), modify: jest.fn() }, metadataCache: { getFileCache: jest.fn() } } as never,
+			app: { vault: { read: jest.fn(), process: jest.fn() }, metadataCache: { getFileCache: jest.fn() } } as never,
 			settings: { enableResourceAddon: true } as never,
 			activateView: jest.fn().mockResolvedValue(undefined),
 			showViewSelectorMenu: jest.fn(),

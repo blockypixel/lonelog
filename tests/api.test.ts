@@ -6,6 +6,14 @@ import {
 	LonelogApiError,
 } from "../src/api";
 
+/** `vault.process` over the mocks: hands the note's text to `change` and records what it returns. */
+const processWith = (read: jest.Mock, write: jest.Mock) =>
+	async (file: unknown, change: (content: string) => string): Promise<string> => {
+		const next = change((await read(file)) as string);
+		await write(file, next);
+		return next;
+	};
+
 describe("Lonelog public API", () => {
 	test("detects Lonelog content markers", () => {
 		expect(isLonelogContent("[N:Jonah|friendly]")).toBe(true);
@@ -346,11 +354,11 @@ describe("Lonelog public API", () => {
 
 	test("serializes and mutates dungeon through the public API", async () => {
 		const read = jest.fn().mockResolvedValue("[R:12|closed|Hallway|exits north]");
-		const modify = jest.fn().mockResolvedValue(undefined);
+		const write = jest.fn().mockResolvedValue(undefined);
 		const roomEvent = jest.fn();
 		const api = createLonelogApi({
 			app: {
-				vault: { read, modify },
+				vault: { read, process: processWith(read, write) },
 				metadataCache: { getFileCache: jest.fn() },
 			} as never,
 			settings: { enableDungeonAddon: true } as never,
@@ -382,7 +390,7 @@ describe("Lonelog public API", () => {
 			exits: ["north"],
 		});
 		expect(fileResult.content).toBe("[R:12|open|Hallway|exits north]");
-		expect(modify).toHaveBeenCalledWith(expect.anything(), "[R:12|open|Hallway|exits north]");
+		expect(write).toHaveBeenCalledWith(expect.anything(), "[R:12|open|Hallway|exits north]");
 		expect(roomEvent).toHaveBeenCalledWith(expect.objectContaining({
 			tag: "[R:12|open|Hallway|exits north, east]",
 			target: "content",
@@ -430,13 +438,13 @@ describe("Lonelog public API", () => {
 
 	test("serializes and mutates resources through the public API", async () => {
 		const read = jest.fn().mockResolvedValue("[Wealth:Gold 10]");
-		const modify = jest.fn().mockResolvedValue(undefined);
+		const write = jest.fn().mockResolvedValue(undefined);
 		const inventoryEvent = jest.fn();
 		const wealthEvent = jest.fn();
 		const inventoryMutationEvent = jest.fn();
 		const api = createLonelogApi({
 			app: {
-				vault: { read, modify },
+				vault: { read, process: processWith(read, write) },
 				metadataCache: { getFileCache: jest.fn() },
 			} as never,
 			settings: { enableResourceAddon: true } as never,
@@ -513,7 +521,7 @@ describe("Lonelog public API", () => {
 			amount: 25,
 		});
 		expect(fileResult.content).toBe("[Wealth:Gold 25]");
-		expect(modify).toHaveBeenCalledWith(expect.anything(), "[Wealth:Gold 25]");
+		expect(write).toHaveBeenCalledWith(expect.anything(), "[Wealth:Gold 25]");
 		expect(inventoryEvent).toHaveBeenCalledWith(expect.objectContaining({
 			target: "content",
 			tag: "[Inv:Torch|3]",
@@ -564,7 +572,7 @@ describe("Lonelog public API", () => {
 
 	test("serializes and mutates combat through the public API", async () => {
 		const read = jest.fn().mockResolvedValue("[COMBAT]\n[F:Goblin|HP 4]\n[/COMBAT]");
-		const modify = jest.fn().mockResolvedValue(undefined);
+		const write = jest.fn().mockResolvedValue(undefined);
 		const createdEvent = jest.fn();
 		const combatantEvent = jest.fn();
 		const updatedCombatantEvent = jest.fn();
@@ -573,7 +581,7 @@ describe("Lonelog public API", () => {
 		const closedEvent = jest.fn();
 		const api = createLonelogApi({
 			app: {
-				vault: { read, modify },
+				vault: { read, process: processWith(read, write) },
 				metadataCache: { getFileCache: jest.fn() },
 			} as never,
 			settings: {} as never,
@@ -642,7 +650,7 @@ describe("Lonelog public API", () => {
 			name: "Goblin",
 			stats: ["HP 4"],
 		});
-		expect(modify).toHaveBeenCalled();
+		expect(write).toHaveBeenCalled();
 		expect(createdEvent).toHaveBeenCalledWith(expect.objectContaining({ target: "content" }));
 		expect(combatantEvent).toHaveBeenCalledWith(expect.objectContaining({ tag: "[F:Goblin|HP 4]" }));
 		expect(updatedCombatantEvent).toHaveBeenCalledWith(expect.objectContaining({ tag: "[F:Goblin|HP 2]" }));
@@ -653,11 +661,11 @@ describe("Lonelog public API", () => {
 
 	test("serializes and mutates progress through the public API", async () => {
 		const read = jest.fn().mockResolvedValue("[Track:Ritual 1/6]");
-		const modify = jest.fn().mockResolvedValue(undefined);
+		const write = jest.fn().mockResolvedValue(undefined);
 		const progressEvent = jest.fn();
 		const api = createLonelogApi({
 			app: {
-				vault: { read, modify },
+				vault: { read, process: processWith(read, write) },
 				metadataCache: { getFileCache: jest.fn() },
 			} as never,
 			settings: {} as never,
@@ -697,7 +705,7 @@ describe("Lonelog public API", () => {
 			max: 6,
 		});
 		expect(fileResult.content).toBe("[Track:Ritual 4/6]");
-		expect(modify).toHaveBeenCalledWith(expect.anything(), "[Track:Ritual 4/6]");
+		expect(write).toHaveBeenCalledWith(expect.anything(), "[Track:Ritual 4/6]");
 		expect(progressEvent).toHaveBeenCalledWith(expect.objectContaining({
 			tag: "[Track:Ritual 3/6]",
 			target: "content",
@@ -739,13 +747,13 @@ describe("Lonelog public API", () => {
 
 	test("serializes and mutates partylog through the public API", async () => {
 		const read = jest.fn().mockResolvedValue("```partylog\n@(Kael) Sneak\n```");
-		const modify = jest.fn().mockResolvedValue(undefined);
+		const write = jest.fn().mockResolvedValue(undefined);
 		const partylogEvent = jest.fn();
 		const partylogTagEvent = jest.fn();
 		const partylogMutationEvent = jest.fn();
 		const api = createLonelogApi({
 			app: {
-				vault: { read, modify },
+				vault: { read, process: processWith(read, write) },
 				metadataCache: { getFileCache: jest.fn() },
 			} as never,
 			settings: { enablePartylogAddon: true } as never,
@@ -844,7 +852,7 @@ describe("Lonelog public API", () => {
 			text: "The guard turns",
 		});
 		expect(fileResult.content).toContain("=> The guard turns");
-		expect(modify).toHaveBeenCalled();
+		expect(write).toHaveBeenCalled();
 		expect(partylogEvent).toHaveBeenCalledWith(expect.objectContaining({
 			entry: "! A lantern falls",
 			target: "content",

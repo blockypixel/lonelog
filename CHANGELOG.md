@@ -5,6 +5,7 @@
 ### Fix
 
 - **Dates**: "today" in `last_update`, `start_date` and the campaign, session and scene templates is your local date. It was the UTC date, a day behind each morning in Australia.
+- **API**: two add-on calls that change the same note at once both take effect, and text you type while one is waiting is kept. Before, one of the edits could be lost without a message.
 
 ### Performance
 

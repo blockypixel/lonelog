@@ -817,32 +817,51 @@ function getStabilityPolicy(): LonelogApiStabilityPolicy {
 	};
 }
 
+function fileError(code: LonelogApiErrorCode, action: "read" | "write", file: TFile, cause?: unknown): LonelogApiError {
+	return new LonelogApiError(code, `Failed to ${action} markdown file "${file.path ?? file.name ?? "unknown"}".`, cause);
+}
+
 async function readMarkdownFile(host: LonelogApiHost, file: TFile): Promise<string> {
 	assertMarkdownFile(file);
 
 	try {
 		return await host.app.vault.read(file);
 	} catch (error) {
-		throw new LonelogApiError(
-			LONELOG_API_ERROR_CODES.FILE_READ_FAILED,
-			`Failed to read markdown file "${file.path ?? file.name ?? "unknown"}".`,
-			error
-		);
+		throw fileError(LONELOG_API_ERROR_CODES.FILE_READ_FAILED, "read", file, error);
 	}
 }
 
-async function writeMarkdownFile(host: LonelogApiHost, file: TFile, content: string): Promise<void> {
+/**
+ * Changes a note in one step: `mutate` gets the text as it is at the moment of
+ * writing, so overlapping calls and typing in between are not overwritten.
+ */
+async function mutateMarkdownFile(
+	host: LonelogApiHost,
+	file: TFile,
+	mutate: (content: string) => LonelogApiMutationResult<string>
+): Promise<LonelogApiMutationResult<string>> {
 	assertMarkdownFile(file);
 
+	let wasRead = false;
+	let mutateFailed = false;
+	let result: LonelogApiMutationResult<string> | undefined;
 	try {
-		await host.app.vault.modify(file, content);
+		await host.app.vault.process(file, (content) => {
+			wasRead = true;
+			mutateFailed = true;
+			result = mutate(content);
+			mutateFailed = false;
+			return result.content;
+		});
 	} catch (error) {
-		throw new LonelogApiError(
-			LONELOG_API_ERROR_CODES.FILE_WRITE_FAILED,
-			`Failed to write markdown file "${file.path ?? file.name ?? "unknown"}".`,
-			error
-		);
+		// Bad input is the caller's error, not a file error.
+		if (mutateFailed) throw error;
+		throw wasRead
+			? fileError(LONELOG_API_ERROR_CODES.FILE_WRITE_FAILED, "write", file, error)
+			: fileError(LONELOG_API_ERROR_CODES.FILE_READ_FAILED, "read", file, error);
 	}
+	if (!result) throw fileError(LONELOG_API_ERROR_CODES.FILE_WRITE_FAILED, "write", file);
+	return result;
 }
 
 function escapeRegex(value: string): string {
@@ -1678,9 +1697,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async upsertRoomInFile(file: TFile, input: LonelogApiRoomTagInput): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = upsertRoomInContent(content, input);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						upsertRoomInContent(content, input)
+					);
 					events.trigger("dungeon-room-upserted", {
 						target: "file",
 						file,
@@ -1713,9 +1732,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async addStatusInFile(file: TFile, roomId: string, status: string): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.dungeon.mutate.addStatusInContent(content, roomId, status);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.dungeon.mutate.addStatusInContent(content, roomId, status)
+					);
 					return result;
 				},
 				removeStatusInContent(content: string, roomId: string, status: string): LonelogApiMutationResult<string> {
@@ -1740,9 +1759,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async removeStatusInFile(file: TFile, roomId: string, status: string): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.dungeon.mutate.removeStatusInContent(content, roomId, status);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.dungeon.mutate.removeStatusInContent(content, roomId, status)
+					);
 					return result;
 				},
 				addExitInContent(content: string, roomId: string, exit: string): LonelogApiMutationResult<string> {
@@ -1767,9 +1786,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async addExitInFile(file: TFile, roomId: string, exit: string): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.dungeon.mutate.addExitInContent(content, roomId, exit);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.dungeon.mutate.addExitInContent(content, roomId, exit)
+					);
 					return result;
 				},
 				removeExitInContent(content: string, roomId: string, exit: string): LonelogApiMutationResult<string> {
@@ -1794,9 +1813,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async removeExitInFile(file: TFile, roomId: string, exit: string): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.dungeon.mutate.removeExitInContent(content, roomId, exit);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.dungeon.mutate.removeExitInContent(content, roomId, exit)
+					);
 					return result;
 				},
 			},
@@ -1879,19 +1898,14 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async appendInventoryToFile(file: TFile, input: LonelogApiInventoryTagInput): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const tag = serializeInventoryTag(input);
-					const result = {
-						content: appendLine(content, tag),
-						value: tag,
-						updated: false,
-						inserted: true,
-					};
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) => {
+						const tag = serializeInventoryTag(input);
+						return { content: appendLine(content, tag), value: tag, updated: false, inserted: true };
+					});
 					events.trigger("resources-inventory-appended", {
 						target: "file",
 						file,
-						tag,
+						tag: result.value,
 						input,
 					});
 					return result;
@@ -1912,9 +1926,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async setInventoryItemInFile(file: TFile, input: LonelogApiInventoryTagInput): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.resources.mutate.setInventoryItemInContent(content, input);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.resources.mutate.setInventoryItemInContent(content, input)
+					);
 					events.trigger("resources-inventory-mutated", {
 						target: "file",
 						file,
@@ -1939,9 +1953,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async adjustInventoryItemInFile(file: TFile, input: LonelogApiInventoryDeltaInput): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.resources.mutate.adjustInventoryItemInContent(content, input);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.resources.mutate.adjustInventoryItemInContent(content, input)
+					);
 					events.trigger("resources-inventory-mutated", {
 						target: "file",
 						file,
@@ -1966,9 +1980,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async updateInventoryPropertiesInFile(file: TFile, input: LonelogApiInventoryPropertyMutationInput): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.resources.mutate.updateInventoryPropertiesInContent(content, input);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.resources.mutate.updateInventoryPropertiesInContent(content, input)
+					);
 					events.trigger("resources-inventory-mutated", {
 						target: "file",
 						file,
@@ -2000,9 +2014,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async moveInventoryItemInFile(file: TFile, input: LonelogApiInventoryMoveInput): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.resources.mutate.moveInventoryItemInContent(content, input);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.resources.mutate.moveInventoryItemInContent(content, input)
+					);
 					events.trigger("resources-inventory-mutated", {
 						target: "file",
 						file,
@@ -2023,9 +2037,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async upsertWealthInFile(file: TFile, input: LonelogApiWealthCurrencyInput): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = upsertWealthInContent(content, input);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						upsertWealthInContent(content, input)
+					);
 					events.trigger("resources-wealth-upserted", {
 						target: "file",
 						file,
@@ -2088,9 +2102,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async createEncounterInFile(file: TFile): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.combat.mutate.createEncounterInContent(content);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.combat.mutate.createEncounterInContent(content)
+					);
 					events.trigger("combat-encounter-created", {
 						target: "file",
 						file,
@@ -2108,9 +2122,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async addCombatantInFile(file: TFile, input: LonelogApiCombatantInput): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.combat.mutate.addCombatantInContent(content, input);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.combat.mutate.addCombatantInContent(content, input)
+					);
 					events.trigger("combat-combatant-added", {
 						target: "file",
 						file,
@@ -2125,9 +2139,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async addCombatantToEncounterInFile(file: TFile, encounterId: string, input: LonelogApiCombatantInput): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.combat.mutate.addCombatantToEncounterInContent(content, encounterId, input);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.combat.mutate.addCombatantToEncounterInContent(content, encounterId, input)
+					);
 					events.trigger("combat-combatant-added", { target: "file", file, tag: result.value });
 					return result;
 				},
@@ -2137,9 +2151,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async updateCombatantInFile(file: TFile, encounterId: string, input: LonelogApiCombatantUpdateInput): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.combat.mutate.updateCombatantInContent(content, encounterId, input);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.combat.mutate.updateCombatantInContent(content, encounterId, input)
+					);
 					events.trigger("combat-combatant-updated", { target: "file", file, tag: result.value });
 					return result;
 				},
@@ -2149,9 +2163,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async removeCombatantInFile(file: TFile, encounterId: string, name: string): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.combat.mutate.removeCombatantInContent(content, encounterId, name);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.combat.mutate.removeCombatantInContent(content, encounterId, name)
+					);
 					events.trigger("combat-combatant-removed", { target: "file", file, name });
 					return result;
 				},
@@ -2165,9 +2179,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async advanceRoundInFile(file: TFile, round: number): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.combat.mutate.advanceRoundInContent(content, round);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.combat.mutate.advanceRoundInContent(content, round)
+					);
 					events.trigger("combat-round-advanced", {
 						target: "file",
 						file,
@@ -2182,9 +2196,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async advanceRoundInEncounterInFile(file: TFile, encounterId: string, round: number): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.combat.mutate.advanceRoundInEncounterInContent(content, encounterId, round);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.combat.mutate.advanceRoundInEncounterInContent(content, encounterId, round)
+					);
 					events.trigger("combat-round-advanced", { target: "file", file, roundLine: result.value });
 					return result;
 				},
@@ -2203,9 +2217,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async closeEncounterInFile(file: TFile): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.combat.mutate.closeEncounterInContent(content);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.combat.mutate.closeEncounterInContent(content)
+					);
 					events.trigger("combat-encounter-closed", {
 						target: "file",
 						file,
@@ -2219,9 +2233,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async closeEncounterByIdInFile(file: TFile, encounterId: string): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.combat.mutate.closeEncounterByIdInContent(content, encounterId);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.combat.mutate.closeEncounterByIdInContent(content, encounterId)
+					);
 					events.trigger("combat-encounter-closed", { target: "file", file, block: result.value });
 					return result;
 				},
@@ -2271,9 +2285,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 						return result;
 					},
 					async upsertInFile(file: TFile, input: LonelogApiProgressTagInput): Promise<LonelogApiMutationResult<string>> {
-						const content = await readMarkdownFile(host, file);
-						const result = upsertProgressInContent(content, input);
-						await writeMarkdownFile(host, file, result.content);
+						const result = await mutateMarkdownFile(host, file, (content) =>
+							upsertProgressInContent(content, input)
+						);
 						events.trigger("progress-mutated", {
 							target: "file",
 							file,
@@ -2345,9 +2359,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async appendEntryToFile(file: TFile, input: LonelogApiPartylogEntryInput): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = appendPartylogEntryToContent(content, input);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						appendPartylogEntryToContent(content, input)
+					);
 					events.trigger("partylog-entry-appended", {
 						target: "file",
 						file,
@@ -2363,9 +2377,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async appendEntryToBlockInFile(file: TFile, blockIndex: number, input: LonelogApiPartylogEntryInput): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.partylog.mutate.appendEntryToBlockInContent(content, blockIndex, input);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.partylog.mutate.appendEntryToBlockInContent(content, blockIndex, input)
+					);
 					events.trigger("partylog-entry-appended", { target: "file", file, entry: result.value, input });
 					return result;
 				},
@@ -2380,14 +2394,13 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async appendTagToFile(file: TFile, input: LonelogApiPartylogTagInput): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const tag = serializePartylogTag(input);
-					const result = appendRawPartylogLineToContent(content, tag);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						appendRawPartylogLineToContent(content, serializePartylogTag(input))
+					);
 					events.trigger("partylog-tag-appended", {
 						target: "file",
 						file,
-						tag,
+						tag: result.value,
 						input,
 					});
 					return result;
@@ -2399,9 +2412,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async appendTagToBlockInFile(file: TFile, blockIndex: number, input: LonelogApiPartylogTagInput): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.partylog.mutate.appendTagToBlockInContent(content, blockIndex, input);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.partylog.mutate.appendTagToBlockInContent(content, blockIndex, input)
+					);
 					events.trigger("partylog-tag-appended", { target: "file", file, tag: result.value, input });
 					return result;
 				},
@@ -2412,9 +2425,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async upsertGoalInFile(file: TFile, input: LonelogApiPartylogTagInput, blockIndex?: number): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.partylog.mutate.upsertGoalInContent(content, input, blockIndex);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.partylog.mutate.upsertGoalInContent(content, input, blockIndex)
+					);
 					events.trigger("partylog-tag-mutated", { target: "file", file, tag: result.value, action: "upsert-goal" });
 					return result;
 				},
@@ -2425,9 +2438,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async upsertQuestInFile(file: TFile, input: LonelogApiPartylogTagInput, blockIndex?: number): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.partylog.mutate.upsertQuestInContent(content, input, blockIndex);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.partylog.mutate.upsertQuestInContent(content, input, blockIndex)
+					);
 					events.trigger("partylog-tag-mutated", { target: "file", file, tag: result.value, action: "upsert-quest" });
 					return result;
 				},
@@ -2438,9 +2451,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async upsertFactionInFile(file: TFile, input: LonelogApiPartylogTagInput, blockIndex?: number): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.partylog.mutate.upsertFactionInContent(content, input, blockIndex);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.partylog.mutate.upsertFactionInContent(content, input, blockIndex)
+					);
 					events.trigger("partylog-tag-mutated", { target: "file", file, tag: result.value, action: "upsert-faction" });
 					return result;
 				},
@@ -2451,9 +2464,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async upsertThreadInFile(file: TFile, input: LonelogApiPartylogTagInput, blockIndex?: number): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.partylog.mutate.upsertThreadInContent(content, input, blockIndex);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.partylog.mutate.upsertThreadInContent(content, input, blockIndex)
+					);
 					events.trigger("partylog-tag-mutated", { target: "file", file, tag: result.value, action: "upsert-thread" });
 					return result;
 				},
@@ -2464,9 +2477,9 @@ export function createLonelogApi(host: LonelogApiHost): {
 					return result;
 				},
 				async upsertPartyInFile(file: TFile, input: LonelogApiPartylogTagInput, blockIndex?: number): Promise<LonelogApiMutationResult<string>> {
-					const content = await readMarkdownFile(host, file);
-					const result = api.partylog.mutate.upsertPartyInContent(content, input, blockIndex);
-					await writeMarkdownFile(host, file, result.content);
+					const result = await mutateMarkdownFile(host, file, (content) =>
+						api.partylog.mutate.upsertPartyInContent(content, input, blockIndex)
+					);
 					events.trigger("partylog-tag-mutated", { target: "file", file, tag: result.value, action: "upsert-party" });
 					return result;
 				},

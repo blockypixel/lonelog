@@ -20,6 +20,7 @@ This file tracks the public Lonelog API independently from the general plugin ch
   - Inventory: `×` counts (`×-1`, `×+2`, `×3>1`) are applied, and the count is optional (`[Inv:Short Sword|rusty>repaired]`). A count written with `×` keeps its `×` in `quantity`.
 - `wealth` is now the combined total across owners. With one owner, or the older owner-less form, it is unchanged. Previously the last owner's amount overwrote the others.
 - `resources.mutate.upsertWealthInContent` / `upsertWealthInFile` rewrite only the purse they are asked to (the given `owner`, or the owner of the last wealth tag). Previously the last wealth tag was rewritten without its owner and with every currency in the content.
+- Every `...InFile` / `...ToFile` mutator now changes the note in one step (`vault.process`). Two calls at once both take effect, and text typed while a call is waiting is kept. Before, the later write could drop the other change.
 
 ## v1.6.1
 
