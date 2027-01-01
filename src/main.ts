@@ -6,6 +6,7 @@ import {
 import { NotationCommands } from "./commands/notation";
 import { TemplateCommands } from "./commands/templates";
 import { FrontmatterCommands } from "./commands/frontmatter";
+import { localDateString } from "./utils/local-date";
 import { LonelogAutoComplete } from "./utils/autocomplete";
 import { ProgressTrackerView, PROGRESS_VIEW_TYPE } from "./ui/progress-view";
 import { ThreadBrowserView, THREAD_VIEW_TYPE } from "./ui/thread-view";
@@ -227,7 +228,7 @@ export default class LonelogPlugin extends Plugin {
 				const fm = cache.frontmatter;
 				// Check if it looks like a Lonelog note (has ruleset, start_date or lonelog tags)
 				if (fm.ruleset !== undefined || fm.start_date !== undefined || fm.lonelog !== undefined) {
-					const today = new Date().toISOString().split("T")[0];
+					const today = localDateString();
 					if (fm.last_update !== today) {
 						// Update the frontmatter
 						await this.app.fileManager.processFrontMatter(file, (frontmatter: Record<string, string | number | boolean | undefined>) => {

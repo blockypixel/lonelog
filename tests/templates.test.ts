@@ -67,6 +67,28 @@ describe("TemplateCommands customizable templates & numbering", () => {
 		expect(TemplateCommands.getNextSessionNumber(editor, settings)).toBe(3);
 	});
 
+	test("template dates are the local date, not the UTC one", () => {
+		// 08:30 on 2 January in Brisbane (the zone set in jest.config.cjs) is still 1 January in UTC.
+		jest.useFakeTimers({ now: new Date("2027-01-01T22:30:00Z") });
+		try {
+			const settings: LonelogSettings = {
+				...DEFAULT_SETTINGS,
+				promptForSceneContext: false,
+				sessionHeaderTemplate: "{{date}}",
+				sceneMarkerTemplate: "{{date}}",
+			};
+			const session = createMockEditor("", 0, 0);
+			TemplateCommands.insertSessionHeader(session.editor, settings);
+			expect(session.getText()).toBe("2027-01-02");
+
+			const scene = createMockEditor("", 0, 0);
+			TemplateCommands.insertSceneMarker({} as App, scene.editor, false, false, settings);
+			expect(scene.getText()).toBe("2027-01-02");
+		} finally {
+			jest.useRealTimers();
+		}
+	});
+
 	test("insertSessionHeader supports custom date-only template without Recap or Goals", () => {
 		const mock = createMockEditor("", 0, 0);
 		const settings: LonelogSettings = {

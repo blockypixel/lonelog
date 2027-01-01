@@ -1,5 +1,6 @@
 import { App, Editor, Modal, Setting } from "obsidian";
 import { DEFAULT_SETTINGS, getParserOptions, type LonelogSettings } from "../settings";
+import { localDateString } from "../utils/local-date";
 import { parseSceneHeaderLine, parseSessionHeaderLine } from "../utils/parser";
 
 /**
@@ -314,7 +315,7 @@ export class TemplateCommands {
 	 */
 	static insertCampaignHeader(app: App, editor: Editor): void {
 		new CampaignHeaderModal(app, (data) => {
-			const today = new Date().toISOString().split("T")[0];
+			const today = localDateString();
 
 			const yaml = `---
 title: ${data.title}
@@ -366,7 +367,7 @@ notes:
 	 */
 	static insertSessionHeader(editor: Editor, settings?: LonelogSettings): void {
 		const sessionNum = this.getNextSessionNumber(editor, settings);
-		const today = new Date().toISOString().split("T")[0] ?? "";
+		const today = localDateString();
 		const rawTemplate =
 			settings?.sessionHeaderTemplate && settings.sessionHeaderTemplate.trim().length > 0
 				? settings.sessionHeaderTemplate
@@ -527,7 +528,7 @@ notes:
 				: isReturnFromFlashback
 					? this.getReturnFromFlashbackNumber(editor, settings)
 					: this.getNextSceneNumber(editor, settings);
-		const today = new Date().toISOString().split("T")[0] ?? "";
+		const today = localDateString();
 		const rawTemplate =
 			settings?.sceneMarkerTemplate && settings.sceneMarkerTemplate.trim().length > 0
 				? settings.sceneMarkerTemplate

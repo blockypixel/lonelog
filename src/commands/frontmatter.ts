@@ -1,5 +1,6 @@
 import { App, TFile, Notice } from "obsidian";
 import { LonelogSettings } from "../settings";
+import { localDateString } from "../utils/local-date";
 
 interface LonelogFrontmatter {
     title?: string;
@@ -22,7 +23,7 @@ export class FrontmatterCommands {
      */
     static async initializeNote(app: App, file: TFile, settings: LonelogSettings): Promise<void> {
         try {
-            const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
+            const today = localDateString(); // YYYY-MM-DD
 
             await app.fileManager.processFrontMatter(file, (frontmatter: LonelogFrontmatter) => {
                 // We don't overwrite existing values if they are already set
