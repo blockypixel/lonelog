@@ -20,6 +20,7 @@ Obsidian plugin for the Lonelog solo-TTRPG notation. Spec: `github.com/lonelog/l
 - `src/utils/lonelog-tokenizer.ts`: `tokenizeLine(s)` feeds `editor-highlighter.ts` (CodeMirror) and `reading-highlighter.ts`.
 - Dice and tables: `dice-roller.ts`, `advanced-dice-roller.ts`, `card-roller.ts`, `roll-manager.ts`, `table-resolver.ts`.
 - Note edits from buttons: `progress-edit.ts` (Progress panel), `line-edits.ts` (reading-mode dice and cards). Pure text in, text out; call them inside `vault.process`.
+- `src/utils/local-date.ts`: `localDateString()` for "today" (never `toISOString`, which is UTC).
 - `src/utils/tag-rules.ts`: the tag accumulation engine (`applyTagChanges`). Pure, no imports.
 - `src/library/registry.ts`: `LibrarySource` interface, the active-library slot and the campaign resolver. `library-index.ts`: shared library. `src/campaign/`: campaigns (`campaign-index.ts`, `campaign-overview.ts`).
 - `src/ui/*-view.ts`: each view parses the active note with `getParserOptions(settings, file.path)`. `src/utils/autocomplete.ts`, `src/api.ts` (public API v1), `src/settings.ts`, `src/i18n/{en,es,fr}.ts`.
@@ -40,7 +41,7 @@ Obsidian plugin for the Lonelog solo-TTRPG notation. Spec: `github.com/lonelog/l
 - UI strings go through `t()`; add keys to all of `en`, `es` and `fr` (the es/fr text is unreviewed by native speakers). The `obsidianmd` lint rule flags literal UI text: use a constant or `t()`.
 - ESLint rejects needless type assertions. Prefer narrowing.
 - README examples are executed by `tests/docs-examples.test.ts`. Change the README and that test together, in English and Spanish.
-- Conventional commits, one concern per commit, on a feature branch off `master`. Never commit `main.js`.
+- Conventional commits, one concern per commit, straight to `master` and pushed (no feature branch, no PR). Never commit `main.js`.
 
 ## Workflow
 
@@ -62,7 +63,7 @@ Obsidian plugin for the Lonelog solo-TTRPG notation. Spec: `github.com/lonelog/l
 
 Tags and GitHub releases are created by the workflows, not by Claude (GitHub refuses them from Claude's sandbox). No need to inspect the manifest, tags or workflow files first: the commands below and CI validate them.
 
-- **Stable:** on a branch off `master`, run `npm run release -- patch` (or `minor`, `major`, `X.Y.Z`). It bumps `package.json`, the lockfile, `manifest.json` and `versions.json`, and dates the CHANGELOG's `## [Unreleased]` section (fill it in if empty). Commit `chore(release): X.Y.Z` and open a PR. When James merges it, `release.yml` sees the new manifest version on `master`, builds and publishes release `X.Y.Z` (it does nothing if that tag already exists).
+- **Stable:** on `master`, run `npm run release -- patch` (or `minor`, `major`, `X.Y.Z`). It bumps `package.json`, the lockfile, `manifest.json` and `versions.json`, and dates the CHANGELOG's `## [Unreleased]` section (fill it in if empty). Commit `chore(release): X.Y.Z` and push to `master` only when James has asked for the release in the thread: the push publishes it. `release.yml` sees the new manifest version on `master`, builds and publishes release `X.Y.Z` (it does nothing if that tag already exists).
 - **Dev (BRAT):** a push to the `dev` branch publishes pre-release `X.Y.(Z+1)-dev.<run>` via `dev-release.yml`; nothing is committed. Pushing to `dev` needs James's say-so in the thread. Both workflows can also be started by hand from the Actions tab (`workflow_dispatch`).
 - Report the Actions URL (`https://github.com/blockypixel/lonelog/actions`) and stop. If no run appears, Actions are disabled in the repo settings: tell James rather than debugging.
 
