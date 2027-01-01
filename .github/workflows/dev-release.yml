@@ -30,7 +30,7 @@ jobs:
           node-version: 20
 
       - name: Install dependencies
-        run: npm install --legacy-peer-deps
+        run: npm ci
 
       - name: Run ESLint (reglas obsidianmd via config)
         id: eslint
@@ -155,7 +155,7 @@ jobs:
       # Before anything is tagged. Not in the lint job, whose failures open a lint issue.
       - name: Test
         run: |
-          npm install --legacy-peer-deps
+          npm ci
           npm test
 
       - name: Configure git
@@ -186,6 +186,10 @@ jobs:
           jq ".version = \"${VERSION}\"" manifest.json > manifest.tmp.json
           mv manifest.tmp.json manifest.json
 
+      # Before the tag, so a build that fails leaves no tag without a release.
+      - name: Build plugin
+        run: npm run build
+
       - name: Commit version bump
         run: |
           VERSION=${{ steps.bump.outputs.version }}
@@ -204,11 +208,6 @@ jobs:
           fi
           git tag "${TAG}"
           git push origin "${TAG}"
-
-      - name: Build plugin
-        run: |
-          npm install
-          npm run build
 
       - name: Create GitHub prerelease
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
