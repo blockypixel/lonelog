@@ -1,14 +1,22 @@
 name: Node.js build
 
+# A branch is checked once, through its pull request. `dev` has its own checks
+# in dev-release.yml. To check a branch without a pull request, run this by hand.
 on:
     push:
-        branches: ["**"]
+        branches: [master]
     pull_request:
-        branches: ["**"]
+    workflow_dispatch:
+
+# A newer push to the same branch or pull request replaces the older check.
+concurrency:
+    group: lint-${{ github.ref }}
+    cancel-in-progress: true
 
 jobs:
     build:
         runs-on: ubuntu-latest
+        timeout-minutes: 10
 
         strategy:
             matrix:
